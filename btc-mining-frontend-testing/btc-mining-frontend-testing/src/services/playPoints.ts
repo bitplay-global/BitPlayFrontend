@@ -121,7 +121,11 @@ export async function claimGamePoints({
   const asked = Math.max(0, Math.min(MAX_POINTS_PER_CLAIM, Math.round(points)));
   const fail: GameClaimResult = { ok: false, granted: 0, balance: null, reason: null, streakBonus: null };
   if (!userId || asked <= 0) return fail;
-  const body = { user_id: userId, game, points: asked, offset: new Date().getTimezoneOffset() };
+  // One id per win, reused by the retry: if the first response was lost after
+  // the server credited it, the retry gets that result back instead of a
+  // second credit.
+  const claimId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const body = { user_id: userId, game, points: asked, offset: new Date().getTimezoneOffset(), claim_id: claimId };
   // One quiet retry for a dropped connection or a 5xx: the player already
   // watched the video. A 4xx (bad game, capped) will not fix itself.
   for (const delay of [0, 1500]) {
