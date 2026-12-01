@@ -12,7 +12,7 @@ export default function GameRulesNote({ game, prizes }: { game: string; prizes: 
       `${game} — Official Rules`,
       [
         'Sponsor: BitPlayPro (AdaptsMedia LLC). No purchase is necessary to play.',
-        `Prizes: ${prizes}. Prizes are mining power (GH/s) in BitPlayPro only; they are not cash, cannot be transferred or exchanged, and count toward your mining for the current day.`,
+        `Prizes: ${prizes}. Prizes are Play Points, an in-game currency with no cash value. Play Points cannot be exchanged, transferred, or converted to mining power (GH/s), BTC or money; they can only be used for in-game items and count toward leaderboards.`,
         'Eligibility: users aged 18 or older with an active BitPlayPro account and mining started for the day.',
         'Each play shows a rewarded video. Daily limits apply to game rewards.',
         'BitPlayPro may change or end this game at any time. Abuse, automation or multiple accounts void rewards.',
@@ -26,7 +26,7 @@ export default function GameRulesNote({ game, prizes }: { game: string; prizes: 
         <Text style={styles.link}>Official Rules</Text>
       </TouchableOpacity>
       <Text style={styles.note}>
-        Prizes are in-app mining power, not cash. Apple and Google are not sponsors of this game.
+        Prizes are Play Points with no cash value; they cannot be exchanged, transferred or converted to mining power or BTC. Apple and Google are not sponsors of this game.
       </Text>
     </View>
   );

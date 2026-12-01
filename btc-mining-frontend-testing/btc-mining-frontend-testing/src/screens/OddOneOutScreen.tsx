@@ -4,8 +4,9 @@ import { useNavigation } from '@react-navigation/native';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const GRID = 3;                 // 3x3
@@ -83,7 +84,7 @@ export default function OddOneOutScreen() {
       stopTick();
       const gh = GH_BY_STREAK[MAX_STREAK - 1];
       setWonGh(gh);
-      reward.setPendingWin(gh);
+      reward.setPendingWin(toPoints(gh));
       setStreak(next);
       setPhase('win');
       return;
@@ -98,7 +99,7 @@ export default function OddOneOutScreen() {
     stopTick();
     const gh = GH_BY_STREAK[streak - 1];
     setWonGh(gh);
-    reward.setPendingWin(gh);
+    reward.setPendingWin(toPoints(gh));
     setPhase('win');
   };
 
@@ -129,7 +130,7 @@ export default function OddOneOutScreen() {
             </View>
             <View style={s.hudChip}>
               <Text style={s.hudLabel}>WORTH</Text>
-              <Text style={s.hudVal}>{streak === 0 ? '—' : `${GH_BY_STREAK[streak - 1]} GH`}</Text>
+              <Text style={s.hudVal}>{streak === 0 ? '—' : `${toPoints(GH_BY_STREAK[streak - 1])} pts`}</Text>
             </View>
           </View>
 
@@ -155,7 +156,7 @@ export default function OddOneOutScreen() {
                 disabled={streak === 0}
               >
                 <Text style={[s.cashTxt, streak === 0 && s.cashTxtOff]}>
-                  {streak === 0 ? 'Clear a round to bank' : `Bank ${GH_BY_STREAK[streak - 1]} GH/s`}
+                  {streak === 0 ? 'Clear a round to bank' : `Bank ${toPoints(GH_BY_STREAK[streak - 1])} pts`}
                 </Text>
               </TouchableOpacity>
             </>
@@ -163,8 +164,8 @@ export default function OddOneOutScreen() {
 
           {phase === 'win' && (
             <WinPanel
-              title={`Banked +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`Banked +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -183,7 +184,7 @@ export default function OddOneOutScreen() {
             />
           )}
 
-          <Text style={s.footer}>Each round is harder · bank any time or clear all {MAX_STREAK} for 5 GH/s</Text>
+          <Text style={s.footer}>Each round is harder · bank any time or clear all {MAX_STREAK} for 50 pts</Text>
         </>
       )}
     </GameScreenWrapper>

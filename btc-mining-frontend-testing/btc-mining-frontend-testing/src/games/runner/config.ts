@@ -1,7 +1,8 @@
 /**
  * Bit Runner: game constants.
  *
- * Rewards are Runner Points only (cosmetics, power-ups, leaderboard). They are
+ * Rewards are Play Points only (cosmetics, power-ups, leaderboard), the same
+ * balance every Game Zone game pays (services/playPoints.ts). They are
  * never GH/s, BTC or anything withdrawable, on either platform -- that is what
  * keeps the game inside App Store 3.1.5(v) and identical on iOS and Android.
  * The server is authoritative for every point value and price; the numbers

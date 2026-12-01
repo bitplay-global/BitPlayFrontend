@@ -5,8 +5,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const ROUND_SECONDS = 20;
@@ -91,7 +92,7 @@ export default function ColorClashScreen() {
     stopAll();
     const gh = ghForCorrect(correctRef.current);
     setWonGh(gh);
-    reward.setPendingWin(gh);
+    reward.setPendingWin(toPoints(gh));
     setFlash(null);
     setPhase('done');
   }, [reward, stopAll]);
@@ -212,8 +213,8 @@ export default function ColorClashScreen() {
 
           {phase === 'done' && (
             <WinPanel
-              title={`${correct}/${PROMPTS} correct — +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`${correct}/${PROMPTS} correct — +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -222,7 +223,7 @@ export default function ColorClashScreen() {
             />
           )}
 
-          <Text style={s.footer}>All {PROMPTS} correct pays the full 5 GH/s · every run pays something</Text>
+          <Text style={s.footer}>All {PROMPTS} correct pays the full 50 pts · every run pays something</Text>
         </>
       )}
     </GameScreenWrapper>

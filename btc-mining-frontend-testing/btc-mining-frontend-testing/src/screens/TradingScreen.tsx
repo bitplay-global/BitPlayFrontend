@@ -6,6 +6,8 @@ import React, {
   useState,
 } from 'react';
 import { confirmRewardedAd } from '../utils/confirmRewardedAd';
+import { toPoints } from '../config/playPoints';
+import { postJson, setPlayPointsBalance, usePlayPoints } from '../services/playPoints';
 import { BANNER_ADS_ENABLED } from '../config/adPlacements';
 import {
   Alert,
@@ -58,7 +60,10 @@ import {
   formatSignedUsd,
 } from '../components/games/trading/theme';
 
+/** A correct call's reward on the old GH scale (GameZoneScreen reads it). */
 export const WIN_GH_REWARD = 5;
+/** What a correct call actually pays: Play Points, never mining power. */
+const WIN_POINTS = toPoints(WIN_GH_REWARD);
 /** Length of one prediction round. */
 const TRADE_DURATION_MS = 60_000;
 const TRADE_SECONDS = TRADE_DURATION_MS / 1000;
@@ -155,7 +160,8 @@ export default function TradingScreen() {
   const [, bumpRender] = useState(0);
   const [displayPrice, setDisplayPrice] = useState(0);
 
-  const [stockGameBonus, setStockGameBonus] = useState(0);
+  // Shared Play Points balance (services/playPoints.ts).
+  const playPoints = usePlayPoints(user?.id);
 
   const endTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeTradeRef = useRef<ActiveTrade | null>(null);
@@ -190,7 +196,6 @@ export default function TradingScreen() {
       const res = await fetch(`${get_data_uri('TRADING_HISTORY')}/${user.id}`);
       const data = await res.json();
       if (data.success) {
-        setStockGameBonus(data.stockGameBonus || 0);
         const mapped: RewardHistoryItem[] = (data.history || []).map((t: any) => ({
           id: t.tradeId,
           earnedAt: t.earnedAt,
@@ -291,19 +296,16 @@ export default function TradingScreen() {
       setRewardHistory((prev) =>
         prev.map((h) => (h.id === tradeId ? { ...h, claimed: true } : h))
       );
-      setStockGameBonus((prev) => prev + WIN_GH_REWARD);
       if (user?.id) {
         try {
           await pendingSavePromiseRef.current;
           const attemptClaim = async (retries = 2): Promise<void> => {
-            const res = await fetch(get_data_uri('TRADING_CLAIM'), {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ user_id: user.id, tradeId }),
+            // currency: 'points' -- trading pays Play Points, not GH/s.
+            const { data } = await postJson('/api/user_mining/trading-claim', {
+              user_id: user.id, tradeId, currency: 'points',
             });
-            const data = await res.json();
-            if (data.success) {
-              setStockGameBonus(data.stockGameBonus);
+            if (data?.success) {
+              setPlayPointsBalance(data.balance);
             } else if (retries > 0) {
               await new Promise<void>((r) => setTimeout(() => r(), 1000));
               return attemptClaim(retries - 1);
@@ -477,7 +479,7 @@ export default function TradingScreen() {
         return;
       }
       // The history row's button is small; ask so the opt-in is unambiguous.
-      confirmRewardedAd(`+${WIN_GH_REWARD} GH/s`, () => {
+      confirmRewardedAd(`+${WIN_POINTS} Play Points`, () => {
         pendingClaimIdRef.current = itemId;
         showRewardAd();
       });
@@ -554,7 +556,7 @@ export default function TradingScreen() {
           </TouchableOpacity>
           <View style={styles.topBarTitleCol}>
             <Text style={styles.topBarTitle}>BTC Trading</Text>
-            <Text style={styles.topBarSub}>Predict · Win GH/s</Text>
+            <Text style={styles.topBarSub}>Predict · Win Play Points</Text>
           </View>
           <View style={styles.topBarRight}>
             <LiveBadge live={connected} />
@@ -651,7 +653,7 @@ export default function TradingScreen() {
                   Will BTC go <Text style={{ color: T.up, fontWeight: '900' }}>UP</Text> or{' '}
                   <Text style={{ color: T.down, fontWeight: '900' }}>DOWN</Text> in the next{' '}
                   {TRADE_SECONDS}s? Call it right to win{' '}
-                  <Text style={{ color: T.gold, fontWeight: '900' }}>+{WIN_GH_REWARD} GH/s</Text>
+                  <Text style={{ color: T.gold, fontWeight: '900' }}>+{WIN_POINTS} Play Points</Text>
                 </Text>
               </View>
 
@@ -736,7 +738,7 @@ export default function TradingScreen() {
                 />
                 <Text style={[styles.statusText, { color: tradeColor }]} numberOfLines={2}>
                   {isCurrentlyCorrect
-                    ? `Winning — hold on for +${WIN_GH_REWARD} GH/s`
+                    ? `Winning — hold on for +${WIN_POINTS} pts`
                     : `Losing — needs to close ${activeTrade.direction === 'up' ? 'above' : 'below'} entry`}
                 </Text>
               </View>
@@ -746,11 +748,11 @@ export default function TradingScreen() {
           {/* ─── Stats ─── */}
           <View style={styles.statsRow}>
             <StatTile
-              icon="pickaxe"
+              icon="star-four-points"
               iconColor={T.cyan}
-              label="Today's bonus"
-              value={`+${stockGameBonus.toFixed(1)} GH/s`}
-              valueColor={stockGameBonus > 0 ? T.cyan : undefined}
+              label="Play Points"
+              value={playPoints == null ? '—' : String(playPoints)}
+              valueColor={playPoints ? T.cyan : undefined}
             />
             <StatTile
               icon="percent"
@@ -765,7 +767,7 @@ export default function TradingScreen() {
               value={`${tradeStats.wins}W · ${tradeStats.total - tradeStats.wins}L`}
             />
           </View>
-          <Text style={styles.resetNote}>Bonus mining power resets at 12:00 AM</Text>
+          <Text style={styles.resetNote}>Play Points have no cash value · spend them in the Bit Runner shop</Text>
 
           {/* ─── Recent trades ─── */}
           <View style={styles.historyCard}>
@@ -792,7 +794,7 @@ export default function TradingScreen() {
                   earnedAt={item.earnedAt}
                   won={item.won}
                   claimed={item.claimed}
-                  reward={WIN_GH_REWARD}
+                  reward={WIN_POINTS}
                   onClaim={() => handleClaimFromHistory(item.id)}
                 />
               ))
@@ -856,10 +858,10 @@ export default function TradingScreen() {
                 <Text style={styles.resultTitle}>You Won!</Text>
 
                 <View style={styles.rewardPill}>
-                  <Icon name="pickaxe" size={20} color={T.gold} />
-                  <Text style={styles.rewardPillText}>+{WIN_GH_REWARD} GH/s</Text>
+                  <Icon name="star-four-points" size={20} color={T.gold} />
+                  <Text style={styles.rewardPillText}>+{WIN_POINTS} pts</Text>
                 </View>
-                <Text style={styles.resultSub}>Mining power boost</Text>
+                <Text style={styles.resultSub}>Play Points</Text>
 
                 <View style={styles.resultPriceBox}>
                   <View style={styles.resultPriceItem}>
@@ -884,7 +886,7 @@ export default function TradingScreen() {
                 </View>
 
                 <Text style={styles.modalAdHint}>
-                  Optional: watch a short video to claim your reward · resets at 12:00 AM
+                  Optional: watch a short video to claim your Play Points
                 </Text>
 
                 <Pressable
@@ -907,7 +909,7 @@ export default function TradingScreen() {
                         <>
                           <Icon name="play-circle" size={20} color="#1C1407" />
                           <Text style={[styles.ctaTextDark, styles.ctaTextPad]}>
-                            WATCH AD → +{WIN_GH_REWARD} GH/s
+                            WATCH AD → +{WIN_POINTS} PTS
                           </Text>
                         </>
                       )}

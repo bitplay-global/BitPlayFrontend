@@ -6,8 +6,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 type Symbol = { key: string; icon: string; color: string; three: number; two: number };
@@ -97,7 +98,7 @@ export default function SlotMachineScreen() {
       const gh = evaluate(final);
       if (gh > 0) {
         setWonGh(gh);
-        reward.setPendingWin(gh);
+        reward.setPendingWin(toPoints(gh));
         setPhase('win');
       } else {
         setPhase('lose');
@@ -115,7 +116,7 @@ export default function SlotMachineScreen() {
       gradientColors={['#0F0616', '#180A22', '#1F0E2B']}
       scrollable
     >
-      <Text style={s.subtitle}>Match symbols to win GH/s</Text>
+      <Text style={s.subtitle}>Match symbols to win Play Points</Text>
 
       {reward.isMiningActive === false ? (
         <MiningLockCard gameName="Slot Machine" onPress={() => navigation.goBack()} />
@@ -166,8 +167,8 @@ export default function SlotMachineScreen() {
 
           {phase === 'win' && (
             <WinPanel
-              title={`${result[0] === result[1] && result[1] === result[2] ? 'Triple Match' : 'Pair Match'} — +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`${result[0] === result[1] && result[1] === result[2] ? 'Triple Match' : 'Pair Match'} — +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -186,7 +187,7 @@ export default function SlotMachineScreen() {
             />
           )}
 
-          <Text style={s.footer}>Any pair pays · three Bitcoins pays the full 5 GH/s</Text>
+          <Text style={s.footer}>Any pair pays · three Bitcoins pays the full 50 pts</Text>
         </>
       )}
     </GameScreenWrapper>

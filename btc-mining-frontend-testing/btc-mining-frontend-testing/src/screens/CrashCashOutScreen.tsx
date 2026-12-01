@@ -5,8 +5,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const TICK_MS = 80;
@@ -39,7 +40,7 @@ function pickCrashPoint(): number {
   return CRASH_BANDS[0].min;
 }
 
-/** 1.xx pays 1 GH/s, 5.00 and above pays the full 5. */
+/** 1.xx pays 1 (10 pts), 5.00 and above pays the full 5 (50 pts). */
 function ghForMultiplier(m: number): number {
   return Math.min(WIN_REWARD_GH, Math.max(1, Math.floor(m)));
 }
@@ -105,7 +106,7 @@ export default function CrashCashOutScreen() {
     const gh = ghForMultiplier(m);
     setMultiplier(m);
     setWonGh(gh);
-    reward.setPendingWin(gh);
+    reward.setPendingWin(toPoints(gh));
     setPhase('cashed');
   };
 
@@ -134,11 +135,11 @@ export default function CrashCashOutScreen() {
             </View>
             <View style={s.hudChip}>
               <Text style={s.hudLabel}>WORTH</Text>
-              <Text style={s.hudVal}>{phase === 'crashed' ? '—' : `${ghForMultiplier(multiplier)} GH`}</Text>
+              <Text style={s.hudVal}>{phase === 'crashed' ? '—' : `${toPoints(ghForMultiplier(multiplier))} pts`}</Text>
             </View>
             <View style={s.hudChip}>
               <Text style={s.hudLabel}>BEST</Text>
-              <Text style={s.hudVal}>5 GH</Text>
+              <Text style={s.hudVal}>50 pts</Text>
             </View>
           </View>
 
@@ -147,7 +148,7 @@ export default function CrashCashOutScreen() {
               <Icon name={live ? 'trending-up' : 'chart-line-variant'} size={34} color={live ? '#4ADE80' : '#3F6B52'} />
               <Text style={[s.mult, live && s.multLive]}>{multiplier.toFixed(2)}x</Text>
               <Text style={s.stageHint}>
-                {live ? `Worth ${ghForMultiplier(multiplier)} GH/s right now` : 'Every run pays at least 1 GH/s'}
+                {live ? `Worth ${toPoints(ghForMultiplier(multiplier))} pts right now` : 'Every run pays at least 10 pts'}
               </Text>
             </View>
           )}
@@ -168,8 +169,8 @@ export default function CrashCashOutScreen() {
 
           {phase === 'cashed' && (
             <WinPanel
-              title={`Cashed out at ${multiplier.toFixed(2)}x — +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`Cashed out at ${multiplier.toFixed(2)}x — +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -189,7 +190,7 @@ export default function CrashCashOutScreen() {
             />
           )}
 
-          <Text style={s.footer}>1.00x pays 1 GH/s · 5.00x and above pays the full 5 GH/s</Text>
+          <Text style={s.footer}>1.00x pays 10 pts · 5.00x and above pays the full 50 pts</Text>
         </>
       )}
     </GameScreenWrapper>

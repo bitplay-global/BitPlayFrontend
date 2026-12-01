@@ -4,8 +4,9 @@ import { useNavigation } from '@react-navigation/native';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const ROUND_SECONDS = 12;
@@ -98,7 +99,7 @@ export default function MathBlitzScreen() {
       stopTick();
       const gh = GH_BY_STREAK[MAX_STREAK - 1];
       setWonGh(gh);
-      reward.setPendingWin(gh);
+      reward.setPendingWin(toPoints(gh));
       setStreak(next);
       setPhase('win');
       return;
@@ -113,7 +114,7 @@ export default function MathBlitzScreen() {
     stopTick();
     const gh = GH_BY_STREAK[streak - 1];
     setWonGh(gh);
-    reward.setPendingWin(gh);
+    reward.setPendingWin(toPoints(gh));
     setPhase('win');
   };
 
@@ -144,7 +145,7 @@ export default function MathBlitzScreen() {
             </View>
             <View style={s.hudChip}>
               <Text style={s.hudLabel}>WORTH</Text>
-              <Text style={s.hudVal}>{streak === 0 ? '—' : `${GH_BY_STREAK[streak - 1]} GH`}</Text>
+              <Text style={s.hudVal}>{streak === 0 ? '—' : `${toPoints(GH_BY_STREAK[streak - 1])} pts`}</Text>
             </View>
           </View>
 
@@ -169,7 +170,7 @@ export default function MathBlitzScreen() {
                 disabled={streak === 0}
               >
                 <Text style={[s.bankTxt, streak === 0 && s.bankTxtOff]}>
-                  {streak === 0 ? 'Answer one to bank' : `Bank ${GH_BY_STREAK[streak - 1]} GH/s`}
+                  {streak === 0 ? 'Answer one to bank' : `Bank ${toPoints(GH_BY_STREAK[streak - 1])} pts`}
                 </Text>
               </TouchableOpacity>
             </>
@@ -177,8 +178,8 @@ export default function MathBlitzScreen() {
 
           {phase === 'win' && (
             <WinPanel
-              title={`Banked +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`Banked +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}

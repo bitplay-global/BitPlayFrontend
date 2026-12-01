@@ -11,6 +11,8 @@ import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { RootStackParamList } from '../components/types';
 import { useHashPower } from '../stores/HashPowerStore';
+import { toPoints } from '../config/playPoints';
+import { claimGamePoints, claimBannerText } from '../services/playPoints';
 import { useAuth } from '../auth/AuthProvider';
 import { useRewardedVideoAd } from '../services/googleAds';
 import { useAdConfig } from '../providers/AdConfigProvider';
@@ -23,14 +25,14 @@ type TileKind = 'safe' | 'bomb';
 interface Tile {
   key: string;
   kind: TileKind;
-  /** Gh/s hidden under this tile. Only meaningful when kind === 'safe'. */
+  /** Reward (old GH scale, paid as toPoints(gh) Play Points) hidden under this tile. Only meaningful when kind === 'safe'. */
   gh: number;
 }
 
 const GRID_SIZE = 9;
 const BOMB_COUNT = 2;
 
-/** Max possible payout -- consumed by GameZoneScreen for its "Up to X GH/s" label. */
+/** Max possible payout -- consumed by GameZoneScreen for its "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 // Same weighted-random shape/skew as ScratchAndWinScreen's SCRATCH_OUTCOMES,
@@ -127,7 +129,7 @@ function TileView({
           ) : (
             <>
               <Icon name="ticket-confirmation" size={Math.round(TILE_ICON_SIZE * 0.72)} color={GOLD_ACCENT} />
-              <Text style={s.tileGhText}>+{tile.gh}</Text>
+              <Text style={s.tileGhText}>+{toPoints(tile.gh)}</Text>
             </>
           )
         ) : (
@@ -152,10 +154,7 @@ const PURPLE_ACCENT = '#8B5CF6';
 export default function TapToBombScreen() {
   const navigation = useNavigation<Nav>();
   const { user } = useAuth();
-  const {
-    addHashPower,
-    isMiningActive: storeMiningActive,
-  } = useHashPower();
+  const { isMiningActive: storeMiningActive } = useHashPower();
   const { ads } = useAdConfig();
 
   // Same mining-active gate ScratchAndWinScreen/SpinAndWinScreen use.
@@ -222,31 +221,19 @@ export default function TapToBombScreen() {
     }, REVEAL_ALL_DELAY_MS);
   };
 
-  // --- Win claim: watch ad -> credit GH/s (never before, never twice) ---
+  // --- Win claim: watch ad -> credit Play Points (never before, never twice) ---
   const onClaimAdReward = useCallback(async () => {
     claimEarnedRef.current = true;
     const gh = pendingWinGh.current;
     if (gh == null || !user?.id) return;
     pendingWinGh.current = null; // guard against a double EARNED_REWARD fire
     setCrediting(true);
-    // Credit the shared HashPowerStore immediately, client-side -- same call
-    // Store.tsx's purchase flow uses ("Update hashPower store so HomeScreen
-    // also reflects the change instantly"). The backend POST below is a
-    // best-effort server-side record of the reward; its response is never
-    // used to overwrite hashPower here.
-    addHashPower(gh);
-    try {
-      await fetch(get_data_uri('USERMININGDETAILS'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: user.id, hashpower: gh, offset: new Date().getTimezoneOffset(), game: 'Tap to Bomb' }),
-      });
-    } catch {
-      // Local credit above already stands; the backend record is best-effort.
-    }
+    // Games pay Play Points, never mining power. The server is authoritative
+    // (it caps daily); the banner shows what it actually granted.
+    const result = await claimGamePoints({ userId: String(user.id), game: 'Tap to Bomb', points: toPoints(gh) });
     setCrediting(false);
-    setClaimedBanner(`+${gh} GH/s is now in your mining power.`);
-  }, [user?.id, addHashPower]);
+    setClaimedBanner(claimBannerText(result));
+  }, [user?.id]);
 
   // Losses retry for free a few times before one needs a video (services/gameRetryCredits.ts).
   const freeRetry = useFreeRetries('Tap to Bomb');
@@ -311,7 +298,7 @@ export default function TapToBombScreen() {
   return (
     <GameScreenWrapper title="Tap to Bomb" iconName="bomb" iconColor={BOMB_ACCENT} gradientColors={BG_GRADIENT} scrollable>
       <Text style={s.subtitle}>
-        Tap a tile — dodge the bombs, bank the <Text style={s.subtitleAccent}>GH/s</Text>!
+        Tap a tile — dodge the bombs, bank the <Text style={s.subtitleAccent}>Play Points</Text>!
       </Text>
 
       {isMiningActive === false ? (
@@ -352,9 +339,9 @@ export default function TapToBombScreen() {
                   <View style={s.outcomeHeaderRow}>
                     <View style={s.outcomeTextCol}>
                       <Text style={s.outcomeTitle}>
-                        You Won <Text style={s.outcomeTitleAccent}>+{winningTileGh} GH/s</Text>!
+                        You Won <Text style={s.outcomeTitleAccent}>+{toPoints(winningTileGh)} Play Points</Text>!
                       </Text>
-                      <Text style={s.outcomeBody}>Optional: watch a short video to add it to your mining power.</Text>
+                      <Text style={s.outcomeBody}>Optional: watch a short video to collect your Play Points.</Text>
                     </View>
                     <View style={s.rewardArtBadge}>
                       <Icon name="lightning-bolt-circle" size={44} color={CYAN_ACCENT} />
@@ -406,7 +393,7 @@ export default function TapToBombScreen() {
             </View>
           )}
 
-          <Text style={s.footerHint}>3x3 grid · 2 hidden bombs · up to 5 GH/s per win</Text>
+          <Text style={s.footerHint}>3x3 grid · 2 hidden bombs · up to 50 pts per win</Text>
         </>
       )}
     </GameScreenWrapper>

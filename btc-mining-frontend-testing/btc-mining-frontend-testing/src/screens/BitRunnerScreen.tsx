@@ -11,14 +11,15 @@ import { useAdConfig } from '../providers/AdConfigProvider';
 import { useRewardedVideoAd } from '../services/googleAds';
 import RunnerCanvas, { RunnerHandle, StageResult } from '../games/runner/RunnerCanvas';
 import { C, HowToSheet, LeaderboardSheet, PointsPill, ShopSheet } from '../games/runner/RunnerPanels';
+import { usePlayPoints } from '../services/playPoints';
 import { EMPTY_PROFILE, RunnerProfile, createClaimQueue, runnerApi } from '../games/runner/api';
 import {
   DEFAULT_CONFIG, FALLBACK_BILLBOARD, INTERSTITIAL_AFTER_STAGES, INTERSTITIAL_MIN_GAP_MS, MAX_REVIVES, POWERUP_INFO, RunnerConfig, STAGES, STAGE_COUNT,
 } from '../games/runner/config';
 import { useInterstitial } from '../games/runner/useInterstitial';
 
-/** Shown in Game Zone. Rewards are points, never GH/s. */
-export const RUNNER_REWARD_LABEL = 'Earn Runner Points';
+/** Shown in Game Zone. Rewards are Play Points (shared with every game), never GH/s. */
+export const RUNNER_REWARD_LABEL = 'Earn Play Points';
 
 /** Set true only for local QA builds: the runner cannot crash. Never ship true. */
 const QA_INVINCIBLE = false;
@@ -42,6 +43,12 @@ export default function BitRunnerScreen() {
 
   const [config, setConfig] = useState<RunnerConfig>(DEFAULT_CONFIG);
   const [profile, setProfile] = useState<RunnerProfile>(EMPTY_PROFILE);
+  // Play Points earned in other games land in the shared store
+  // (services/playPoints); mirror them into the profile the shop reads.
+  const sharedPoints = usePlayPoints();
+  useEffect(() => {
+    if (sharedPoints != null) setProfile(p => (p.points === sharedPoints ? p : { ...p, points: sharedPoints }));
+  }, [sharedPoints]);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [loadout, setLoadout] = useState<Record<string, boolean>>({ magnet: false, shield: false, headstart: false });
   const [sheet, setSheet] = useState<'shop' | 'board' | 'how' | null>(null);
@@ -396,7 +403,7 @@ export default function BitRunnerScreen() {
           <Icon name="flash-alert" size={44} color={C.red} />
           <Text style={styles.ovTitle}>Crashed!</Text>
           <Text style={styles.ovSub}>
-            {runPoints > 0 ? `${runPoints} points from cleared stages are already saved.` : 'Clear a stage to bank its points.'}
+            {runPoints > 0 ? `${runPoints} Play Points from cleared stages are already saved.` : 'Clear a stage to bank its Play Points.'}
           </Text>
           {canReviveItem && (
             <BigBtn label={reviveBusy ? 'Reviving…' : `Use Revive (${profile.powerups.revive} left)`} icon="heart-pulse" onPress={() => doRevive('item')} primary disabled={reviveBusy} />
@@ -420,11 +427,11 @@ export default function BitRunnerScreen() {
           </View>
           <View style={styles.pointsBox}>
             {currentClaim?.points == null ? <ActivityIndicator color={C.gold} /> : currentClaim.failed ? (
-              <Text style={styles.ovFine}>{offline.current ? 'Offline run: points are not saved.' : 'Could not save this stage. Check your connection.'}</Text>
+              <Text style={styles.ovFine}>{offline.current ? 'Offline run: Play Points are not saved.' : 'Could not save this stage. Check your connection.'}</Text>
             ) : (
               <>
                 <Text style={styles.pointsBig}>+{currentClaim.points}</Text>
-                <Text style={styles.pointsLbl}>points saved{currentClaim.doubled ? ' (doubled)' : ''}</Text>
+                <Text style={styles.pointsLbl}>Play Points saved{currentClaim.doubled ? ' (doubled)' : ''}</Text>
               </>
             )}
           </View>
@@ -438,7 +445,7 @@ export default function BitRunnerScreen() {
             onPress={nextStage}
             primary
           />
-          {canDouble && <Text style={styles.ovFine}>The video is optional; your points are already saved.</Text>}
+          {canDouble && <Text style={styles.ovFine}>The video is optional; your Play Points are already saved.</Text>}
         </Overlay>
       )}
 
@@ -452,7 +459,7 @@ export default function BitRunnerScreen() {
           </Text>
           <View style={styles.pointsBox}>
             <Text style={styles.pointsBig}>+{runPoints}</Text>
-            <Text style={styles.pointsLbl}>points this run</Text>
+            <Text style={styles.pointsLbl}>Play Points this run</Text>
           </View>
           <BigBtn label="Run again" icon="replay" onPress={() => { setP('menu'); setTimeout(startRun, 0); }} primary />
           <BigBtn label="Menu" icon="home-outline" onPress={backToMenu} />

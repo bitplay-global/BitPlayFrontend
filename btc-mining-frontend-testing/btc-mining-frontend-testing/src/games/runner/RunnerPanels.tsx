@@ -21,9 +21,10 @@ export const C = {
 
 export function PointsPill({ points }: { points: number }) {
   return (
-    <View style={s.pill}>
+    <View style={s.pill} accessible accessibilityLabel={`${points.toLocaleString()} Play Points`}>
       <View style={s.chip}><View style={s.chipIn} /></View>
       <Text style={s.pillTxt}>{points.toLocaleString()}</Text>
+      <Text style={s.pillUnit}>pts</Text>
     </View>
   );
 }
@@ -72,7 +73,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
         : await runnerApi.equip(userId, tab === 'trails' ? 'trail' : 'character', item.id);
       onProfile(p);
     } catch (e: any) {
-      setMsg(e?.status === 400 ? 'Not enough points yet. Keep running!' : 'Could not reach the server. Try again.');
+      setMsg(e?.status === 400 ? 'Not enough Play Points yet. Keep playing!' : 'Could not reach the server. Try again.');
     } finally {
       setBusy(null);
     }
@@ -108,7 +109,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
               <View style={{ flex: 1 }}>
                 <Text style={s.rowName}>{item.name}</Text>
                 <Text style={s.rowSub}>
-                  {isPower ? `${info?.desc || ''}\nOwned: ${count}` : SKINS[item.id] || tab === 'trails' ? (owned ? (equipped ? 'Equipped' : 'Owned') : `${item.price.toLocaleString()} points`) : ''}
+                  {isPower ? `${info?.desc || ''}\nOwned: ${count}` : SKINS[item.id] || tab === 'trails' ? (owned ? (equipped ? 'Equipped' : 'Owned') : `${item.price.toLocaleString()} Play Points`) : ''}
                 </Text>
               </View>
               {busy === item.id ? <ActivityIndicator color={C.cyan} /> : equipped ? (
@@ -127,7 +128,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
             </View>
           );
         })}
-        <Text style={s.fine}>Points are earned by playing. They can't be bought, sold, transferred or exchanged for anything outside the game.</Text>
+        <Text style={s.fine}>Play Points are earned by playing Bit Runner and the other Game Zone games. They have no cash value and can't be bought, sold, transferred, or exchanged for mining power (GH/s), BTC or anything outside the game.</Text>
       </ScrollView>
     </Sheet>
   );
@@ -195,7 +196,7 @@ export function HowToSheet({ visible, onClose }: { visible: boolean; onClose: ()
     ['gesture-swipe-up', 'Swipe up to jump over low barriers'],
     ['gesture-swipe-down', 'Swipe down to slide under bars (or drop fast from a jump)'],
     ['hexagon-slice-6', 'Grab chips and up to 3 gift boxes in every stage'],
-    ['flag-checkered', 'Reach the finish line to bank the stage\'s points'],
+    ['flag-checkered', 'Reach the finish line to bank the stage\'s Play Points'],
     ['fire', 'Play daily for a streak bonus of up to +50%'],
   ];
   return (
@@ -221,6 +222,7 @@ const s = StyleSheet.create({
   chip: { width: 18, height: 18, borderRadius: 9, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center', marginRight: 6 },
   chipIn: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#B45309' },
   pillTxt: { color: C.text, fontWeight: '800', fontSize: 15 },
+  pillUnit: { color: C.dim, fontWeight: '700', fontSize: 11, marginLeft: 4 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: C.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, maxHeight: '86%', paddingHorizontal: 16, paddingTop: 14, borderTopWidth: 1, borderColor: C.line },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },

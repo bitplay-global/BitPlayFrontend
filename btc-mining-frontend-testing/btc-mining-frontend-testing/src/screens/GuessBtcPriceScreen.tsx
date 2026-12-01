@@ -5,9 +5,10 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 import { getBtcUsdPriceCached } from '../services/btcPriceService';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const OPTION_COUNT = 4;
@@ -91,7 +92,7 @@ export default function GuessBtcPriceScreen() {
     if (value === real) {
       const gh = pickGh();
       setWonGh(gh);
-      reward.setPendingWin(gh);
+      reward.setPendingWin(toPoints(gh));
       setPhase('win');
     } else {
       setPhase('lose');
@@ -161,7 +162,7 @@ export default function GuessBtcPriceScreen() {
           {phase === 'win' && (
             <WinPanel
               title={`Correct — ${fmt(real)}!`}
-              gh={wonGh}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -181,7 +182,7 @@ export default function GuessBtcPriceScreen() {
             />
           )}
 
-          <Text style={s.footer}>Uses the real BTC price · 1-5 GH/s per correct answer</Text>
+          <Text style={s.footer}>Uses the real BTC price · 10-50 pts per correct answer</Text>
         </>
       )}
     </GameScreenWrapper>

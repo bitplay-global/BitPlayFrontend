@@ -5,8 +5,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const ROUND_SECONDS = 5;
@@ -63,7 +64,7 @@ export default function SpeedTapScreen() {
           stopTick();
           const gh = ghForTaps(tapsRef.current);
           setWonGh(gh);
-          reward.setPendingWin(gh);
+          reward.setPendingWin(toPoints(gh));
           setPhase('done');
           return 0;
         }
@@ -105,7 +106,7 @@ export default function SpeedTapScreen() {
             </View>
             <View style={s.hudChip}>
               <Text style={s.hudLabel}>WORTH</Text>
-              <Text style={s.hudVal}>{taps === 0 ? '—' : `${ghForTaps(taps)} GH`}</Text>
+              <Text style={s.hudVal}>{taps === 0 ? '—' : `${toPoints(ghForTaps(taps))} pts`}</Text>
             </View>
           </View>
 
@@ -136,8 +137,8 @@ export default function SpeedTapScreen() {
 
           {phase === 'done' && (
             <WinPanel
-              title={`${taps} taps — +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`${taps} taps — +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -146,7 +147,7 @@ export default function SpeedTapScreen() {
             />
           )}
 
-          <Text style={s.footer}>55+ taps pays the full 5 GH/s · every run pays something</Text>
+          <Text style={s.footer}>55+ taps pays the full 50 pts · every run pays something</Text>
         </>
       )}
     </GameScreenWrapper>

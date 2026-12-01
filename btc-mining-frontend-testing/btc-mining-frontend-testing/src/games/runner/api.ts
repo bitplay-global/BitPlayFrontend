@@ -1,8 +1,13 @@
 import { Platform } from 'react-native';
 import { SERVER_BASE_URL, getMobileSecurityHeaders } from '../../config/api';
 import { DEFAULT_CONFIG, RunnerConfig } from './config';
+import { setPlayPointsBalance } from '../../services/playPoints';
 
-/** Bit Runner backend (routes/api_routes/runner.js on the dashboard server). */
+/**
+ * Bit Runner backend (routes/api_routes/runner.js on the dashboard server).
+ * Runner points are the shared Play Points balance: every total the server
+ * returns is published to services/playPoints so Game Zone shows the same.
+ */
 
 export type RunnerProfile = {
   points: number;
@@ -54,6 +59,7 @@ async function call<T = any>(method: 'GET' | 'POST', path: string, body?: object
 
 function normProfile(p: any): RunnerProfile {
   if (!p) return EMPTY_PROFILE;
+  setPlayPointsBalance(p.points);
   return {
     ...EMPTY_PROFILE,
     ...p,
@@ -85,11 +91,15 @@ export const runnerApi = {
     return { sessionId: String(d.sessionId), used: (d.used || []) as string[], profile: normProfile(d.profile), streak: d.streak };
   },
   async stage(userId: string, sessionId: string, stage: number, coins: number, boxes: number) {
-    return call<{ stage: number; points: number; breakdown: any; totalPoints: number }>(
+    const d = await call<{ stage: number; points: number; breakdown: any; totalPoints: number }>(
       'POST', '/runner/stage', { userId, sessionId, stage, coins, boxes });
+    setPlayPointsBalance(d.totalPoints);
+    return d;
   },
   async double(userId: string, sessionId: string, stage: number) {
-    return call<{ added: number; totalPoints: number }>('POST', '/runner/double', { userId, sessionId, stage });
+    const d = await call<{ added: number; totalPoints: number }>('POST', '/runner/double', { userId, sessionId, stage });
+    setPlayPointsBalance(d.totalPoints);
+    return d;
   },
   async revive(userId: string, sessionId: string, method: 'item' | 'ad') {
     return call<{ powerups: Record<string, number> }>('POST', '/runner/revive', { userId, sessionId, method });

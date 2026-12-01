@@ -43,6 +43,9 @@ import { WIN_REWARD_GH as QUIZ_MAX_GH } from './CryptoQuizScreen';
 import { WIN_REWARD_GH as CLASH_MAX_GH } from './ColorClashScreen';
 import { WIN_REWARD_GH as SWIPE_MAX_GH } from './SwipeSortScreen';
 import { RUNNER_REWARD_LABEL } from './BitRunnerScreen';
+import { toPoints, PLAY_POINTS_NAME } from '../config/playPoints';
+import { usePlayPoints } from '../services/playPoints';
+import { useAuth } from '../auth/AuthProvider';
 
 type Nav = StackNavigationProp<RootStackParamList>;
 const { width: W } = Dimensions.get('window');
@@ -64,37 +67,43 @@ export interface GameEntry {
   rewardLabel: string;
 }
 
-/** Every game, with its route, icon and real reward label. Home's Play & Earn uses it too. */
+/**
+ * Every game, with its route, icon and real reward label. Home's Play & Earn
+ * uses it too. Games pay Play Points (config/playPoints.ts), never GH/s; each
+ * screen still exports its max on the old GH scale, converted here.
+ */
 const ALL_GAMES: GameEntry[] = [
   { name: 'Bit Runner', icon: 'run-fast', color: '#22d3ee', route: 'BitRunner', category: 'Featured', desc: 'Dodge, jump and slide through 6 stages', rewardLabel: RUNNER_REWARD_LABEL },
-  { name: 'BTC Trading', icon: 'bitcoin', iconImage: require('../assets/images/icon_btc_trading.png'), color: '#f59e0b', route: 'TradingScreen', category: 'Featured', desc: 'Trade BTC and earn rewards', rewardLabel: `+${TRADING_WIN_GH} GH/s` },
-  { name: 'Spin & Win', icon: 'rotate-3d-variant', iconImage: require('../assets/images/game_spin.png'), color: '#22d3ee', route: 'SpinAndWin', category: 'Featured', desc: 'Spin the wheel, win rewards', rewardLabel: `Up to ${SPIN_MAX_GH} GH/s` },
-  { name: 'Memory Match', icon: 'cards', iconImage: require('../assets/images/icon_memory_match.png'), color: '#7c3aed', route: 'MemoryCardMatch', category: 'Featured', desc: 'Match all the pairs', rewardLabel: `+${MEMORY_WIN_GH} GH/s` },
-  { name: 'Scratch & Win', icon: 'ticket-confirmation-outline', iconImage: require('../assets/images/icon_scratch_win.png'), color: '#22c55e', route: 'ScratchAndWin', category: 'Featured', desc: 'Scratch to reveal your reward', rewardLabel: `Up to ${SCRATCH_MAX_GH} GH/s` },
-  { name: 'Tap to Bomb', icon: 'bomb', iconImage: require('../assets/images/icon_tap_bomb.png'), color: '#ef4444', route: 'TapToBomb', category: 'Featured', desc: 'Tap a tile, dodge the bombs', rewardLabel: `Up to ${BOMB_MAX_GH} GH/s` },
-  { name: 'Higher or Lower', icon: 'cards-playing-outline', iconImage: require('../assets/images/icon_higher_lower.png'), color: '#38bdf8', route: 'HigherLower', category: 'Featured', desc: 'Guess the next card', rewardLabel: `Up to ${HILO_MAX_GH} GH/s` },
-  { name: 'Rock Paper Scissors', icon: 'hand-front-right', iconImage: require('../assets/images/icon_rps.png'), color: '#f472b6', route: 'RockPaperScissors', category: 'Featured', desc: 'Beat the house', rewardLabel: `Up to ${RPS_MAX_GH} GH/s` },
-  { name: 'Lucky Dice', icon: 'dice-multiple', iconImage: require('../assets/images/icon_lucky_dice.png'), color: '#fbbf24', route: 'LuckyDice', category: 'Featured', desc: 'Roll higher than 7', rewardLabel: `Up to ${DICE_MAX_GH} GH/s` },
-  { name: 'Treasure Chests', icon: 'treasure-chest', iconImage: require('../assets/images/icon_treasure_chest.png'), color: '#f59e0b', route: 'TreasureChest', category: 'Featured', desc: 'Pick the right chest', rewardLabel: `Up to ${CHEST_MAX_GH} GH/s` },
-  { name: 'Reaction Tap', icon: 'lightning-bolt', iconImage: require('../assets/images/icon_reaction_tap.png'), color: '#4ade80', route: 'ReactionTap', category: 'Featured', desc: 'Tap when it turns green', rewardLabel: `Up to ${REACT_MAX_GH} GH/s` },
-  { name: 'Odd One Out', icon: 'palette-outline', iconImage: require('../assets/images/icon_odd_one_out.png'), color: '#a78bfa', route: 'OddOneOut', category: 'Featured', desc: 'Spot the different shade', rewardLabel: `Up to ${ODD_MAX_GH} GH/s` },
-  { name: 'Number Rush', icon: 'numeric', iconImage: require('../assets/images/icon_number_rush.png'), color: '#22d3ee', route: 'NumberRush', category: 'Featured', desc: 'Tap 1 to 12 in order', rewardLabel: `Up to ${RUSH_MAX_GH} GH/s` },
-  { name: 'Simon Says', icon: 'music-note-eighth', iconImage: require('../assets/images/icon_simon_says.png'), color: '#4ade80', route: 'SimonSays', category: 'Featured', desc: 'Repeat the sequence', rewardLabel: `Up to ${SIMON_MAX_GH} GH/s` },
-  { name: 'Guess the Price', icon: 'bitcoin', iconImage: require('../assets/images/icon_guess_price.png'), color: '#f7931a', route: 'GuessBtcPrice', category: 'Featured', desc: 'Spot the real BTC price', rewardLabel: `Up to ${GUESS_MAX_GH} GH/s` },
-  { name: 'Slot Machine', icon: 'slot-machine', iconImage: require('../assets/images/icon_slot_machine.png'), color: '#f472b6', route: 'SlotMachine', category: 'Featured', desc: 'Match symbols to win', rewardLabel: `Up to ${SLOT_MAX_GH} GH/s` },
-  { name: 'Word Scramble', icon: 'format-letter-case', iconImage: require('../assets/images/icon_word_scramble.png'), color: '#38bdf8', route: 'WordScramble', category: 'Featured', desc: 'Unscramble the crypto word', rewardLabel: `Up to ${WORD_MAX_GH} GH/s` },
-  { name: 'Math Blitz', icon: 'calculator-variant-outline', iconImage: require('../assets/images/icon_math_blitz.png'), color: '#4ade80', route: 'MathBlitz', category: 'Featured', desc: 'Solve before the clock', rewardLabel: `Up to ${MATH_MAX_GH} GH/s` },
-  { name: 'Speed Tap', icon: 'gesture-double-tap', iconImage: require('../assets/images/icon_speed_tap.png'), color: '#fbbf24', route: 'SpeedTap', category: 'Featured', desc: 'Tap as fast as you can', rewardLabel: `Up to ${TAP_MAX_GH} GH/s` },
-  { name: 'Whack-a-Block', icon: 'hammer', iconImage: require('../assets/images/icon_whack_block.png'), color: '#f472b6', route: 'WhackABlock', category: 'Featured', desc: 'Hit blocks before they vanish', rewardLabel: `Up to ${WHACK_MAX_GH} GH/s` },
-  { name: 'Stack Tower', icon: 'layers-triple-outline', iconImage: require('../assets/images/icon_stack_tower.png'), color: '#22d3ee', route: 'StackTower', category: 'Featured', desc: 'Drop blocks and keep aligned', rewardLabel: `Up to ${STACK_MAX_GH} GH/s` },
-  { name: 'Crash Cash-Out', icon: 'chart-line-variant', iconImage: require('../assets/images/icon_crash_cashout.png'), color: '#22c55e', route: 'CrashCashOut', category: 'Featured', desc: 'Cash out before it crashes', rewardLabel: `Up to ${CRASH_MAX_GH} GH/s` },
-  { name: 'Crypto Quiz', icon: 'help-circle-outline', iconImage: require('../assets/images/icon_crypto_quiz.png'), color: '#38bdf8', route: 'CryptoQuiz', category: 'Featured', desc: 'Answer 4 crypto questions', rewardLabel: `Up to ${QUIZ_MAX_GH} GH/s` },
-  { name: 'Color Clash', icon: 'palette-swatch-outline', iconImage: require('../assets/images/icon_color_clash.png'), color: '#a78bfa', route: 'ColorClash', category: 'Featured', desc: 'Match the word to its colour', rewardLabel: `Up to ${CLASH_MAX_GH} GH/s` },
-  { name: 'Swipe Sort', icon: 'gesture-swipe-horizontal', iconImage: require('../assets/images/icon_swipe_sort.png'), color: '#f59e0b', route: 'SwipeSort', category: 'Featured', desc: 'Real coin or fake coin?', rewardLabel: `Up to ${SWIPE_MAX_GH} GH/s` },
+  { name: 'BTC Trading', icon: 'bitcoin', iconImage: require('../assets/images/icon_btc_trading.png'), color: '#f59e0b', route: 'TradingScreen', category: 'Featured', desc: 'Trade BTC and earn rewards', rewardLabel: `+${toPoints(TRADING_WIN_GH)} pts` },
+  { name: 'Spin & Win', icon: 'rotate-3d-variant', iconImage: require('../assets/images/game_spin.png'), color: '#22d3ee', route: 'SpinAndWin', category: 'Featured', desc: 'Spin the wheel, win rewards', rewardLabel: `Up to ${toPoints(SPIN_MAX_GH)} pts` },
+  { name: 'Memory Match', icon: 'cards', iconImage: require('../assets/images/icon_memory_match.png'), color: '#7c3aed', route: 'MemoryCardMatch', category: 'Featured', desc: 'Match all the pairs', rewardLabel: `+${toPoints(MEMORY_WIN_GH)} pts` },
+  { name: 'Scratch & Win', icon: 'ticket-confirmation-outline', iconImage: require('../assets/images/icon_scratch_win.png'), color: '#22c55e', route: 'ScratchAndWin', category: 'Featured', desc: 'Scratch to reveal your reward', rewardLabel: `Up to ${toPoints(SCRATCH_MAX_GH)} pts` },
+  { name: 'Tap to Bomb', icon: 'bomb', iconImage: require('../assets/images/icon_tap_bomb.png'), color: '#ef4444', route: 'TapToBomb', category: 'Featured', desc: 'Tap a tile, dodge the bombs', rewardLabel: `Up to ${toPoints(BOMB_MAX_GH)} pts` },
+  { name: 'Higher or Lower', icon: 'cards-playing-outline', iconImage: require('../assets/images/icon_higher_lower.png'), color: '#38bdf8', route: 'HigherLower', category: 'Featured', desc: 'Guess the next card', rewardLabel: `Up to ${toPoints(HILO_MAX_GH)} pts` },
+  { name: 'Rock Paper Scissors', icon: 'hand-front-right', iconImage: require('../assets/images/icon_rps.png'), color: '#f472b6', route: 'RockPaperScissors', category: 'Featured', desc: 'Beat the house', rewardLabel: `Up to ${toPoints(RPS_MAX_GH)} pts` },
+  { name: 'Lucky Dice', icon: 'dice-multiple', iconImage: require('../assets/images/icon_lucky_dice.png'), color: '#fbbf24', route: 'LuckyDice', category: 'Featured', desc: 'Roll higher than 7', rewardLabel: `Up to ${toPoints(DICE_MAX_GH)} pts` },
+  { name: 'Treasure Chests', icon: 'treasure-chest', iconImage: require('../assets/images/icon_treasure_chest.png'), color: '#f59e0b', route: 'TreasureChest', category: 'Featured', desc: 'Pick the right chest', rewardLabel: `Up to ${toPoints(CHEST_MAX_GH)} pts` },
+  { name: 'Reaction Tap', icon: 'lightning-bolt', iconImage: require('../assets/images/icon_reaction_tap.png'), color: '#4ade80', route: 'ReactionTap', category: 'Featured', desc: 'Tap when it turns green', rewardLabel: `Up to ${toPoints(REACT_MAX_GH)} pts` },
+  { name: 'Odd One Out', icon: 'palette-outline', iconImage: require('../assets/images/icon_odd_one_out.png'), color: '#a78bfa', route: 'OddOneOut', category: 'Featured', desc: 'Spot the different shade', rewardLabel: `Up to ${toPoints(ODD_MAX_GH)} pts` },
+  { name: 'Number Rush', icon: 'numeric', iconImage: require('../assets/images/icon_number_rush.png'), color: '#22d3ee', route: 'NumberRush', category: 'Featured', desc: 'Tap 1 to 12 in order', rewardLabel: `Up to ${toPoints(RUSH_MAX_GH)} pts` },
+  { name: 'Simon Says', icon: 'music-note-eighth', iconImage: require('../assets/images/icon_simon_says.png'), color: '#4ade80', route: 'SimonSays', category: 'Featured', desc: 'Repeat the sequence', rewardLabel: `Up to ${toPoints(SIMON_MAX_GH)} pts` },
+  { name: 'Guess the Price', icon: 'bitcoin', iconImage: require('../assets/images/icon_guess_price.png'), color: '#f7931a', route: 'GuessBtcPrice', category: 'Featured', desc: 'Spot the real BTC price', rewardLabel: `Up to ${toPoints(GUESS_MAX_GH)} pts` },
+  { name: 'Slot Machine', icon: 'slot-machine', iconImage: require('../assets/images/icon_slot_machine.png'), color: '#f472b6', route: 'SlotMachine', category: 'Featured', desc: 'Match symbols to win', rewardLabel: `Up to ${toPoints(SLOT_MAX_GH)} pts` },
+  { name: 'Word Scramble', icon: 'format-letter-case', iconImage: require('../assets/images/icon_word_scramble.png'), color: '#38bdf8', route: 'WordScramble', category: 'Featured', desc: 'Unscramble the crypto word', rewardLabel: `Up to ${toPoints(WORD_MAX_GH)} pts` },
+  { name: 'Math Blitz', icon: 'calculator-variant-outline', iconImage: require('../assets/images/icon_math_blitz.png'), color: '#4ade80', route: 'MathBlitz', category: 'Featured', desc: 'Solve before the clock', rewardLabel: `Up to ${toPoints(MATH_MAX_GH)} pts` },
+  { name: 'Speed Tap', icon: 'gesture-double-tap', iconImage: require('../assets/images/icon_speed_tap.png'), color: '#fbbf24', route: 'SpeedTap', category: 'Featured', desc: 'Tap as fast as you can', rewardLabel: `Up to ${toPoints(TAP_MAX_GH)} pts` },
+  { name: 'Whack-a-Block', icon: 'hammer', iconImage: require('../assets/images/icon_whack_block.png'), color: '#f472b6', route: 'WhackABlock', category: 'Featured', desc: 'Hit blocks before they vanish', rewardLabel: `Up to ${toPoints(WHACK_MAX_GH)} pts` },
+  { name: 'Stack Tower', icon: 'layers-triple-outline', iconImage: require('../assets/images/icon_stack_tower.png'), color: '#22d3ee', route: 'StackTower', category: 'Featured', desc: 'Drop blocks and keep aligned', rewardLabel: `Up to ${toPoints(STACK_MAX_GH)} pts` },
+  { name: 'Crash Cash-Out', icon: 'chart-line-variant', iconImage: require('../assets/images/icon_crash_cashout.png'), color: '#22c55e', route: 'CrashCashOut', category: 'Featured', desc: 'Cash out before it crashes', rewardLabel: `Up to ${toPoints(CRASH_MAX_GH)} pts` },
+  { name: 'Crypto Quiz', icon: 'help-circle-outline', iconImage: require('../assets/images/icon_crypto_quiz.png'), color: '#38bdf8', route: 'CryptoQuiz', category: 'Featured', desc: 'Answer 4 crypto questions', rewardLabel: `Up to ${toPoints(QUIZ_MAX_GH)} pts` },
+  { name: 'Color Clash', icon: 'palette-swatch-outline', iconImage: require('../assets/images/icon_color_clash.png'), color: '#a78bfa', route: 'ColorClash', category: 'Featured', desc: 'Match the word to its colour', rewardLabel: `Up to ${toPoints(CLASH_MAX_GH)} pts` },
+  { name: 'Swipe Sort', icon: 'gesture-swipe-horizontal', iconImage: require('../assets/images/icon_swipe_sort.png'), color: '#f59e0b', route: 'SwipeSort', category: 'Featured', desc: 'Real coin or fake coin?', rewardLabel: `Up to ${toPoints(SWIPE_MAX_GH)} pts` },
 ];
 
 /**
- * Games of pure chance that pay GH/s (which converts to withdrawable BTC).
+ * Games of pure chance. (They paid GH/s, which converts to withdrawable BTC,
+ * when this list was made; all games now pay Play Points. The list is kept
+ * unchanged.)
  * Hidden on iOS: App Store 5.3 treats chance + a prize with real value as
  * gambling/lottery that needs licensing, and 3.1.5(v) bars crypto rewards
  * for tasks. Android keeps them.
@@ -155,6 +164,8 @@ export default function GameZoneScreen() {
   // Home did.
   const { ads } = useAdConfig();
   const bannerUnitId = ads?.homeBannerId ?? DEFAULT_ADMOB_BANNER_ID;
+  const { user } = useAuth();
+  const playPoints = usePlayPoints(user?.id);
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('Featured');
   const [featuredIndex, setFeaturedIndex] = useState(0);
@@ -217,9 +228,17 @@ export default function GameZoneScreen() {
           <View style={styles.headerText}>
             <Text style={styles.headerTitle}>Game Zone</Text>
             <Text style={styles.headerSub}>
-              {GAMES.length} games <Text style={styles.headerSubDot}>&middot;</Text> <Text style={styles.accent}>Earn GH/s</Text>
+              {GAMES.length} games <Text style={styles.headerSubDot}>&middot;</Text> <Text style={styles.accent}>Earn {PLAY_POINTS_NAME}</Text>
             </Text>
           </View>
+          {/* Shared Play Points balance; the shop lives in Bit Runner. */}
+          <PressScale onPress={() => navigation.navigate('BitRunner' as never)}>
+            <View style={styles.pointsPill} accessibilityRole="button" accessibilityLabel={`${playPoints ?? 0} ${PLAY_POINTS_NAME}. Open the Bit Runner shop.`}>
+              <MaterialCommunityIcons name="star-four-points" size={14} color="#FBBF24" />
+              <Text style={styles.pointsPillTxt}>{playPoints == null ? '—' : playPoints.toLocaleString()}</Text>
+              <Text style={styles.pointsPillUnit}>pts</Text>
+            </View>
+          </PressScale>
           {/* (The "24" capsule repeated the game count shown under the title.) */}
         </Animated.View>
 
@@ -398,7 +417,7 @@ export default function GameZoneScreen() {
             </View>
             <View style={styles.promoText}>
               <Text style={styles.promoTitle}>Play More, Earn More</Text>
-              <Text style={styles.promoDesc}>Play games and earn GH/s to boost your mining power.</Text>
+              <Text style={styles.promoDesc}>Play games to earn Play Points for Bit Runner items and the leaderboard. No cash value.</Text>
             </View>
             <PressScale onPress={() => navigation.navigate('FAQScreen' as never)}>
               <View style={styles.promoBtn}>
@@ -446,6 +465,13 @@ const styles = StyleSheet.create({
   headerSub: { fontSize: 13.5, color: TEXT_DIM, marginTop: 4, fontWeight: '500' },
   headerSubDot: { color: TEXT_MUTED },
   accent: { color: CYAN },
+  pointsPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4,
+    paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999,
+    backgroundColor: 'rgba(251,191,36,0.10)', borderWidth: 1, borderColor: 'rgba(251,191,36,0.35)',
+  },
+  pointsPillTxt: { color: '#FDE68A', fontSize: 14, fontWeight: '800' },
+  pointsPillUnit: { color: '#CBB994', fontSize: 11, fontWeight: '700' },
   statusCapsule: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: BORDER,

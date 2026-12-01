@@ -11,6 +11,7 @@ import Svg, {
   Stop,
   Text as SvgText,
 } from 'react-native-svg';
+import { toPoints } from '../../../config/playPoints';
 
 /** Minimal slice shape the wheel needs (SpinAndWinScreen's SLICES satisfy it). */
 export type SpinWheelSlice = {
@@ -218,7 +219,7 @@ const SpinWheel: React.FC<Props> = ({ size, slices, spinAnim, phase, winnerIndex
             const isDouble = slice.kind === 'double';
             const labelR = sliceR * 0.64;
             const big = isTry ? 'TRY' : isDouble ? '2×' : slice.line1;
-            const small = isTry ? 'AGAIN' : isDouble ? `${slice.gh} GH/s` : 'GH/s';
+            const small = isTry ? 'AGAIN' : isDouble ? `${toPoints(slice.gh)} PTS` : 'PTS';
             const bigSize = isTry ? sliceR * 0.115 : sliceR * 0.2;
             const smallSize = isTry ? sliceR * 0.085 : sliceR * 0.075;
             const coinR = sliceR * 0.045;

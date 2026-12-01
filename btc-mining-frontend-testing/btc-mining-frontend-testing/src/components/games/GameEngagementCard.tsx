@@ -5,21 +5,31 @@ import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useAuth } from '../../auth/AuthProvider';
 import { get_data_uri } from '../../config/api';
+import { toPoints } from '../../config/playPoints';
 
 /**
  * Game Zone header: the daily game streak and this week's leaderboard.
  * Data from GET /api/user_mining/game-engagement/:userId (backend
  * helpers/gameEngagement.js). Days count when a game reward is claimed;
- * days 3, 5 and 7 of each week-long cycle pay bonus GH/s for 24 hours.
+ * days 3, 5 and 7 of each week-long cycle pay bonus Play Points. Everything
+ * here is in Play Points; older servers that only send GH fields are shown
+ * as gh x 10 (config/playPoints.ts).
  */
 type Streak = {
   streakDays: number; playedToday: boolean; cycleDay: number;
-  nextBonusDay: number; nextBonusGh: number; daysToNextBonus: number;
+  nextBonusDay: number; nextBonusGh?: number; nextBonusPoints?: number; daysToNextBonus: number;
 };
-type Row = { rank: number; name: string; gh: number; wins: number; isMe: boolean };
-type Data = { streak: Streak; leaderboard: { rows: Row[] }; me: { gh: number; rank: number | null } };
+type Row = { rank: number; name: string; gh?: number; points?: number; wins: number; isMe: boolean };
+type Data = { streak: Streak; leaderboard: { rows: Row[] }; me: { gh?: number; points?: number; rank: number | null } };
 
-const PRIZE: Record<number, number> = { 3: 10, 5: 20, 7: 30 };
+/** Points from a row that may predate Play Points (GH only). */
+function pts(x: { points?: number; gh?: number } | null | undefined): number {
+  if (x?.points != null) return Math.round(Number(x.points) || 0);
+  return toPoints(Number(x?.gh) || 0);
+}
+
+/** Streak-day prizes in Play Points (the old 10/20/30 GH/s at 10 points each). */
+const PRIZE: Record<number, number> = { 3: toPoints(10), 5: toPoints(20), 7: toPoints(30) };
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 const MEDAL = ['#FFD24C', '#C7CEDA', '#D68A4C'];
 const GOLD = '#FBBF24';
@@ -84,7 +94,7 @@ export default function GameEngagementCard() {
   const rows = leaderboard.rows.slice(0, expanded ? 20 : 3);
   const active = streak.streakDays > 0;
   const hint = streak.playedToday
-    ? `${streak.daysToNextBonus} ${streak.daysToNextBonus === 1 ? 'day' : 'days'} to +${streak.nextBonusGh} GH/s`
+    ? `${streak.daysToNextBonus} ${streak.daysToNextBonus === 1 ? 'day' : 'days'} to +${streak.nextBonusPoints ?? toPoints(streak.nextBonusGh ?? 0)} pts`
     : active ? 'Win a game today to keep it' : 'Win a game to start';
 
   return (
@@ -125,12 +135,12 @@ export default function GameEngagementCard() {
               <Text style={[s.rankTxt, { color: MEDAL[r.rank - 1] ?? '#94A3B8' }]}>{r.rank}</Text>
             </View>
             <Text style={s.name} numberOfLines={1}>{r.isMe ? `${r.name} (you)` : r.name}</Text>
-            <Text style={s.gh}>{r.gh} GH/s</Text>
+            <Text style={s.gh}>{pts(r).toLocaleString()} pts</Text>
           </View>
         ))}
         <View style={s.boardFoot}>
           <Text style={s.footTxt} numberOfLines={1}>
-            {me.rank ? `You: #${me.rank} · ${me.gh} GH/s` : 'Win a game to join the board'}
+            {me.rank ? `You: #${me.rank} · ${pts(me).toLocaleString()} pts` : 'Win a game to join the board'}
           </Text>
           {leaderboard.rows.length > 3 && (
             <TouchableOpacity onPress={() => setExpanded(v => !v)} accessibilityRole="button" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>

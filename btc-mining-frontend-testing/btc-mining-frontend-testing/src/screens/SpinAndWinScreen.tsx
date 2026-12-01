@@ -32,8 +32,8 @@ import { useAuth } from '../auth/AuthProvider';
 import { useRewardedVideoAd } from '../services/googleAds';
 import { useAdConfig } from '../providers/AdConfigProvider';
 import { get_data_uri } from '../config/api';
-import { capFreeUserTotalMiningPowerGh } from '../utils/miningPowerCap';
-import { usePrivilegeMultiplier } from '../hooks/usePrivilegeMultiplier';
+import { toPoints } from '../config/playPoints';
+import { claimGamePoints, claimBannerText } from '../services/playPoints';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BannerAdWithGamFallback } from '../components/ads/BannerAdWithGamFallback';
 import { BannerAdSize } from 'react-native-google-mobile-ads';
@@ -102,54 +102,12 @@ async function markSpinHistoryClaimedForUser(userId: string, id: string): Promis
   }
 }
 
-type ClaimHashpowerResult = { effectiveHp: number; purchasedPh: number };
-
-async function postClaimedHashpowerIncrement(
-  userId: string,
-  incrementGh: number
-): Promise<ClaimHashpowerResult | null> {
-  const offset = new Date().getTimezoneOffset();
-  const timezone =
-    typeof Intl !== 'undefined' && Intl.DateTimeFormat?.().resolvedOptions?.()?.timeZone
-      ? Intl.DateTimeFormat().resolvedOptions().timeZone
-      : undefined;
-
-  const body: Record<string, unknown> = {
-    user_id: userId,
-    hashpower: incrementGh,
-    offset,
-    game: 'Spin & Win', // counts for the game streak and leaderboard
-  };
-  if (timezone) {
-    body.timezone = timezone;
-  }
-
-  const res = await fetch(get_data_uri('USERMININGDETAILS'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data?.success || !data.mining_details) {
-    return null;
-  }
-  const details = data.mining_details;
-  const effectiveHp = parseFloat(String(details.effective_hashpower ?? details.hashpower ?? '0'));
-  const purchasedPh = parseFloat(String(details.purchasedHashpower ?? '0'));
-  if (Number.isNaN(effectiveHp)) {
-    return null;
-  }
-  return { effectiveHp, purchasedPh: Number.isNaN(purchasedPh) ? 0 : purchasedPh };
-}
-
-
 type SliceKind = 'gh' | 'try_again' | 'double';
 
 type WheelSlice = {
   key: string;
   kind: SliceKind;
-  /** Gh/s credited when claimed (double slice uses marketing 2× on 10 base). */
+  /** Reward on the old GH scale; paid as toPoints(gh) Play Points. */
   gh: number;
   /** Short label on wheel */
   line1: string;
@@ -159,19 +117,19 @@ type WheelSlice = {
   fillAlt: string;
 };
 
-/** Six slices — two “Try again” for higher miss rate; 2× awards 1 Gh/s. */
+/** Six slices — two “Try again” for higher miss rate; 2× awards 10 Play Points. */
 export const SLICES: WheelSlice[] = [
-  { key: '5', kind: 'gh', gh: 5, line1: '5', line2: 'GH', weight: 14, fill: '#2A1548', fillAlt: '#321A55' },
+  { key: '5', kind: 'gh', gh: 5, line1: '50', line2: 'PTS', weight: 14, fill: '#2A1548', fillAlt: '#321A55' },
   { key: 't1', kind: 'try_again', gh: 0, line1: 'TRY', line2: 'AGAIN', weight: 26, fill: '#352050', fillAlt: '#3D2558' },
-  { key: '10', kind: 'gh', gh: 5, line1: '5', line2: 'GH', weight: 12, fill: '#2A1548', fillAlt: '#321A55' },
+  { key: '10', kind: 'gh', gh: 5, line1: '50', line2: 'PTS', weight: 12, fill: '#2A1548', fillAlt: '#321A55' },
   { key: 't2', kind: 'try_again', gh: 0, line1: 'TRY', line2: 'AGAIN', weight: 22, fill: '#352050', fillAlt: '#3D2558' },
-  { key: '25', kind: 'gh', gh: 3, line1: '3', line2: 'GH', weight: 5, fill: '#2A1548', fillAlt: '#321A55' },
+  { key: '25', kind: 'gh', gh: 3, line1: '30', line2: 'PTS', weight: 5, fill: '#2A1548', fillAlt: '#321A55' },
   {
     key: '2x',
     kind: 'double',
     gh: 1,
-    line1: '1',
-    line2: 'GH',
+    line1: '10',
+    line2: 'PTS',
     weight: 2,
     fill: '#4A3010',
     fillAlt: '#5C3A12',
@@ -205,14 +163,8 @@ const SpinAndWinScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { hashPower, addHashPower, setHashPower, purchasedHashpowerGh, setPurchasedHashpowerGh, isMiningActive: storeMiningActive } = useHashPower();
+  const { isMiningActive: storeMiningActive } = useHashPower();
   const { ads } = useAdConfig();
-  const privilegeMultiplier = usePrivilegeMultiplier(user?.id);
-
-  const displayMiningPowerGh = useMemo(
-    () => capFreeUserTotalMiningPowerGh(hashPower, purchasedHashpowerGh, privilegeMultiplier > 1),
-    [hashPower, purchasedHashpowerGh, privilegeMultiplier],
-  );
 
   const [isMiningActive, setIsMiningActive] = useState<boolean | null>(storeMiningActive);
 
@@ -259,6 +211,7 @@ const SpinAndWinScreen: React.FC = () => {
   const pendingWinGh = useRef<number | null>(null);
   const pendingHistoryId = useRef<string | null>(null);
   const lastGrantedGh = useRef(-1);
+  const claimBannerRef = useRef<string | null>(null);
   const retryEarnedRef = useRef(false);
 
   const resultScale = useRef(new Animated.Value(0.94)).current;
@@ -293,19 +246,14 @@ const SpinAndWinScreen: React.FC = () => {
       if (!user?.id) return;
       pendingWinGh.current = null;
       lastGrantedGh.current = gh;
+      claimBannerRef.current = null;
       const historyId = pendingHistoryId.current;
 
-      try {
-        const result = await postClaimedHashpowerIncrement(user.id, gh);
-        if (result != null) {
-          setPurchasedHashpowerGh(result.purchasedPh);
-          setHashPower(result.effectiveHp);
-        } else {
-          addHashPower(gh);
-        }
-      } catch {
-        addHashPower(gh);
-      }
+      // Games pay Play Points, never mining power. 'Spin & Win' labels the
+      // win for the game streak and leaderboard.
+      const result = await claimGamePoints({ userId: String(user.id), game: 'Spin & Win', points: toPoints(gh) });
+      claimBannerRef.current = claimBannerText(result);
+      setBanner(claimBannerRef.current);
 
       if (historyId) {
         await markSpinHistoryClaimedForUser(user.id, historyId);
@@ -314,7 +262,7 @@ const SpinAndWinScreen: React.FC = () => {
         );
       }
     },
-    [user?.id, addHashPower, setHashPower, setPurchasedHashpowerGh],
+    [user?.id],
   );
 
   // Losses retry for free a few times before one needs a video (services/gameRetryCredits.ts).
@@ -328,7 +276,10 @@ const SpinAndWinScreen: React.FC = () => {
     setWinnerIndex(null);
     setRewardPill('Spin to win');
     setRewardAmountLine('—');
-    setBanner(g >= 0 ? `+${g} Gh/s is now in your mining power.` : null);
+    // The claim may still be in flight when the ad closes; its own setBanner
+    // replaces this once the server answers.
+    setBanner(g >= 0 ? (claimBannerRef.current ?? `Adding +${toPoints(g)} Play Points…`) : null);
+    claimBannerRef.current = null;
     pendingHistoryId.current = null;
     lastGrantedGh.current = -1;
   }, [freeRetry]);
@@ -417,11 +368,11 @@ const SpinAndWinScreen: React.FC = () => {
     }
     const slice = SLICES[idx];
     if (slice.kind === 'double') {
-      setRewardPill('2× Reward (1 Gh)');
+      setRewardPill(`2× Reward (${toPoints(slice.gh)} pts)`);
     } else {
-      setRewardPill(`${slice.gh} Gh × 1`);
+      setRewardPill(`${toPoints(slice.gh)} pts × 1`);
     }
-    setRewardAmountLine(gh != null ? `+${gh} Gh/s (pending)` : '—');
+    setRewardAmountLine(gh != null ? `+${toPoints(gh)} pts (pending)` : '—');
   };
 
   const runSpin = () => {
@@ -506,7 +457,7 @@ const SpinAndWinScreen: React.FC = () => {
           id: historyId,
           ts: Date.now(),
           sliceKey: slice.key,
-          label: slice.kind === 'double' ? '2× Reward' : `${slice.gh} GH`,
+          label: slice.kind === 'double' ? '2× Reward' : `${toPoints(slice.gh)} pts`,
           gh: slice.gh,
           status: 'won_pending',
         };
@@ -555,7 +506,7 @@ const SpinAndWinScreen: React.FC = () => {
   const canSpin = phase === 'idle';
   const showOutcomeCard = phase === 'won_pending';
   const totalClaimedFromSpinner = useMemo(
-    () => spinHistory.filter(item => item.status === 'claimed').reduce((sum, item) => sum + item.gh, 0),
+    () => spinHistory.filter(item => item.status === 'claimed').reduce((sum, item) => sum + toPoints(item.gh), 0),
     [spinHistory],
   );
   const todayStats = useMemo(() => {
@@ -623,13 +574,13 @@ const SpinAndWinScreen: React.FC = () => {
               </View>
               <View style={styles.headerSpacer} />
             </View>
-            <Text style={styles.tagline}>Spin the wheel and boost your mining power</Text>
+            <Text style={styles.tagline}>Spin the wheel and win Play Points</Text>
 
             {/* Stats strip */}
             <View style={styles.statsRow}>
               <StatTile icon="rotate-right" color="#18D4F2" label="Spins today" value={String(todayStats.spins)} />
               <StatTile icon="trophy-variant" color="#FBBF24" label="Wins today" value={String(todayStats.wins)} />
-              <StatTile icon="lightning-bolt" color="#4ADE80" label="Claimed GH/s" value={`+${totalClaimedFromSpinner}`} />
+              <StatTile icon="lightning-bolt" color="#4ADE80" label="Claimed pts" value={`+${totalClaimedFromSpinner}`} />
             </View>
 
             {/* Current prize display */}
@@ -638,7 +589,7 @@ const SpinAndWinScreen: React.FC = () => {
                 <Icon name="bitcoin" size={22} color="#FBBF24" />
               </View>
               <View style={styles.prizeTextCol}>
-                <Text style={styles.addedLabel}>Added to mining power</Text>
+                <Text style={styles.addedLabel}>Play Points prize</Text>
                 <Text style={styles.rewardBig} numberOfLines={1} adjustsFontSizeToFit>
                   {rewardAmountLine}
                 </Text>
@@ -742,10 +693,10 @@ const SpinAndWinScreen: React.FC = () => {
                       <Icon name="trophy-variant" size={16} color="#FBBF24" />
                     </View>
                     <Animated.View style={[styles.winAmountRow, { transform: [{ scale: amountScale }] }]}>
-                      <Text style={styles.winAmount}>+{wonGh}</Text>
-                      <Text style={styles.winUnit}>GH/s</Text>
+                      <Text style={styles.winAmount}>+{toPoints(wonGh ?? 0)}</Text>
+                      <Text style={styles.winUnit}>pts</Text>
                     </Animated.View>
-                    <Text style={styles.outcomeBody}>Optional: watch a short video to add it to your mining power.</Text>
+                    <Text style={styles.outcomeBody}>Optional: watch a short video to collect your Play Points.</Text>
                     <TouchableOpacity style={styles.adBtn} onPress={openClaimAd} disabled={claimAdLoading && !claimAdLoaded}>
                       <LinearGradient colors={['#FDE68A', '#FBBF24', '#D97706']} style={styles.adBtnGrad}>
                         <View style={styles.adBtnInner}>
@@ -809,7 +760,7 @@ const SpinAndWinScreen: React.FC = () => {
                 {SLICES.filter(s => s.kind !== 'try_again').map((s, i) => (
                   <View key={s.key} style={styles.legendChip}>
                     <View style={[styles.legendDot, { backgroundColor: LEGEND_COLORS[i % LEGEND_COLORS.length] }]} />
-                    <Text style={styles.legendText}>{s.kind === 'double' ? `2× · ${s.gh} GH/s` : `${s.gh} GH/s`}</Text>
+                    <Text style={styles.legendText}>{s.kind === 'double' ? `2× · ${toPoints(s.gh)} pts` : `${toPoints(s.gh)} pts`}</Text>
                   </View>
                 ))}
                 <View style={styles.legendChip}>
@@ -828,7 +779,7 @@ const SpinAndWinScreen: React.FC = () => {
                 </View>
                 <View style={styles.claimedBadge}>
                   <Text style={styles.claimedBadgeText} numberOfLines={1}>
-                    Claimed total: +{totalClaimedFromSpinner} Gh/s
+                    Claimed total: +{totalClaimedFromSpinner} pts
                   </Text>
                 </View>
               </View>
@@ -860,7 +811,7 @@ const SpinAndWinScreen: React.FC = () => {
                         <Text style={styles.historyDate} numberOfLines={1}>{new Date(item.ts).toLocaleString()}</Text>
                       </View>
                       <View style={styles.historyRight}>
-                        <Text style={[styles.historyAmount, (isLost || isSkipped) && styles.historyAmountLost]}>+{item.gh} Gh/s</Text>
+                        <Text style={[styles.historyAmount, (isLost || isSkipped) && styles.historyAmountLost]}>+{toPoints(item.gh)} pts</Text>
                         <Text style={[styles.historyStatus, { color: tone }]}>
                           {isClaimed ? 'Claimed' : isLost ? 'Lost' : isSkipped ? 'Skipped' : 'Pending'}
                         </Text>
@@ -871,8 +822,8 @@ const SpinAndWinScreen: React.FC = () => {
               )}
             </View>
 
-            <Text style={styles.footerHint}>Win: 5 Gh/s (×2 slots) · 3 Gh/s · 2× reward (1 Gh/s) · Try again</Text>
-            <GameRulesNote game="Spin & Win" prizes="5 GH/s, 3 GH/s, 2× reward (1 GH/s) or Try again" />
+            <Text style={styles.footerHint}>Win: 50 pts (×2 slots) · 30 pts · 2× reward (10 pts) · Try again</Text>
+            <GameRulesNote game="Spin & Win" prizes="50, 30 or 10 (2× reward) Play Points, or Try again" />
           </ScrollView>
 
           <View style={[styles.bannerWrapper, { paddingBottom: insets.bottom }]}>

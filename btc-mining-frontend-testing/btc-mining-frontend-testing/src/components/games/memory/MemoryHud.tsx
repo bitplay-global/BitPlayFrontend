@@ -16,11 +16,12 @@ type Props = {
   totalPairs: number;
   round: number;
   combo: number;
-  rewardGh: number;
+  /** Win prize in Play Points. */
+  rewardPoints: number;
 };
 
 /** Timer ring | pairs progress + live status | round + prize. */
-export function MemoryHud({ width, timer, total, memorize, active, won, matches, totalPairs, round, combo, rewardGh }: Props) {
+export function MemoryHud({ width, timer, total, memorize, active, won, matches, totalPairs, round, combo, rewardPoints }: Props) {
   const running = active && !memorize;
 
   // Status line: icon, copy, colour.
@@ -74,7 +75,7 @@ export function MemoryHud({ width, timer, total, memorize, active, won, matches,
         <Text style={s.roundVal}>{round}</Text>
         <View style={s.prize}>
           <MaterialCommunityIcons name="lightning-bolt" size={11} color={MM.gold} />
-          <Text style={s.prizeTxt}>+{rewardGh} GH/s</Text>
+          <Text style={s.prizeTxt}>+{rewardPoints} pts</Text>
         </View>
       </View>
     </LinearGradient>

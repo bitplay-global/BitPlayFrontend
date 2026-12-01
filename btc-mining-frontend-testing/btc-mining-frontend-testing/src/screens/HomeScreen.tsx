@@ -1914,7 +1914,7 @@ const Page: React.FC = () => {
               )}
               {/* {stockGameBonus > 0 && (
                 <Text style={styles.stockGameBonusLabel} numberOfLines={2}>
-                  +{stockGameBonus.toFixed(1)} GH/s total bonus from all games
+                  +{stockGameBonus.toFixed(1)} GH/s game bonus earned before games switched to Play Points
                 </Text>
               )} */}
             </View>

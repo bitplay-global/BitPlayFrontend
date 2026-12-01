@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../auth/AuthProvider';
 import { useHashPower } from '../stores/HashPowerStore';
+import { claimGamePoints, claimBannerText } from '../services/playPoints';
 import { useAdConfig } from '../providers/AdConfigProvider';
 import { useRewardedVideoAd } from '../services/googleAds';
 import { get_data_uri } from '../config/api';
@@ -17,15 +18,15 @@ import { freeRetriesLeft, resetFreeRetries, noteLoss, noteWin } from '../service
  *  - A reward is credited ONLY on EARNED_REWARD (a full watch). `onAdClosed`
  *    fires on every close, so the earned flag is set in the reward callback and
  *    consumed on close -- a skipped ad grants nothing.
- *  - `pendingWinGh` is nulled only once the reward actually fires, so a skipped
- *    claim ad neither pays out nor silently discards a still-valid win.
+ *  - `pendingWinPoints` is nulled only once the reward actually fires, so a
+ *    skipped claim ad neither pays out nor silently discards a still-valid win.
  *  - A loss retries for free a few times before it needs a video
  *    (services/gameRetryCredits.ts); any video watched here starts the free
  *    retries again. Wins always need the claim video, as before.
- *  - Credit goes to HashPowerStore immediately so Home reflects it at once; the
- *    backend POST is a best-effort record and its response is deliberately NOT
- *    used to overwrite hashPower (a read-after-write that hasn't caught up
- *    would clobber the optimistic credit back down).
+ *  - Games pay Play Points, never mining power (config/playPoints.ts). The
+ *    claim goes to POST /api/games/claim (services/playPoints.ts), which is
+ *    authoritative: the banner shows what the server actually granted (it caps
+ *    daily) and the shared Play Points balance takes the server's `balance`.
  */
 export function useGameReward({
   onNewRound,
@@ -38,7 +39,7 @@ export function useGameReward({
 }) {
   const retryKey = gameName || 'game';
   const { user } = useAuth();
-  const { addHashPower, isMiningActive: storeMiningActive } = useHashPower();
+  const { isMiningActive: storeMiningActive } = useHashPower();
   const { ads } = useAdConfig();
 
   // Local mirror of the store value so the lock shows without waiting on the
@@ -69,42 +70,28 @@ export function useGameReward({
   const [crediting, setCrediting] = useState(false);
   const [claimedBanner, setClaimedBanner] = useState<string | null>(null);
 
-  const pendingWinGh = useRef<number | null>(null);
+  const pendingWinPoints = useRef<number | null>(null);
   const claimEarnedRef = useRef(false);
 
-  /** Arm a win so the claim button can redeem it. */
-  const setPendingWin = useCallback((gh: number) => { pendingWinGh.current = gh; noteWin(retryKey); }, [retryKey]);
+  /** Arm a win (in Play Points) so the claim button can redeem it. */
+  const setPendingWin = useCallback((points: number) => { pendingWinPoints.current = points; noteWin(retryKey); }, [retryKey]);
   /** Clear reward state when the game deals a fresh round. */
   const resetReward = useCallback(() => {
-    pendingWinGh.current = null;
+    pendingWinPoints.current = null;
     setClaimedBanner(null);
   }, []);
 
   const onClaimAdReward = useCallback(async () => {
     claimEarnedRef.current = true;
-    const gh = pendingWinGh.current;
-    if (gh == null || !user?.id) return;
-    pendingWinGh.current = null; // guard against a double EARNED_REWARD fire
+    const points = pendingWinPoints.current;
+    if (points == null || !user?.id) return;
+    pendingWinPoints.current = null; // guard against a double EARNED_REWARD fire
     setCrediting(true);
-    addHashPower(gh);
-    try {
-      await fetch(get_data_uri('USERMININGDETAILS'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: user.id,
-          hashpower: gh,
-          offset: new Date().getTimezoneOffset(),
-          // Labels this as a game win for the game streak and leaderboard.
-          game: retryKey,
-        }),
-      });
-    } catch {
-      // Local credit already stands; the backend record is best-effort.
-    }
+    // `game` labels this win for the game streak and leaderboard.
+    const result = await claimGamePoints({ userId: String(user.id), game: retryKey, points });
     setCrediting(false);
-    setClaimedBanner(`+${gh} GH/s is now in your mining power.`);
-  }, [user?.id, addHashPower, retryKey]);
+    setClaimedBanner(claimBannerText(result));
+  }, [user?.id, retryKey]);
 
   const onClaimAdClosed = useCallback(() => {
     if (claimEarnedRef.current) {
@@ -127,7 +114,7 @@ export function useGameReward({
   // was how a single failed request became permanent -- nothing retried, and
   // this early return meant nothing ever asked it to.
   const openClaimAd = useCallback(() => {
-    if (pendingWinGh.current == null) return;
+    if (pendingWinPoints.current == null) return;
     if (!claimAdLoaded) {
       showClaimAd();
       Alert.alert('Almost ready', 'The reward video is still loading. Try again in a few seconds.');
@@ -148,7 +135,7 @@ export function useGameReward({
 
   /** Decline the optional reward video on a win and deal a new round. */
   const skipClaim = useCallback(() => {
-    pendingWinGh.current = null;
+    pendingWinPoints.current = null;
     onNewRound();
   }, [onNewRound]);
 

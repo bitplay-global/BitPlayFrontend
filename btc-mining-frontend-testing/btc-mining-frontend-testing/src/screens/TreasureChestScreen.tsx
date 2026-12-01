@@ -5,8 +5,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const CHEST_COUNT = 3;
@@ -111,7 +112,7 @@ export default function TreasureChestScreen() {
       setRevealed(new Set(chests.map((_, i) => i)));
       if (!chest.empty) {
         setWonGh(chest.gh);
-        reward.setPendingWin(chest.gh);
+        reward.setPendingWin(toPoints(chest.gh));
         setPhase('win');
       } else {
         setPhase('lose');
@@ -151,8 +152,8 @@ export default function TreasureChestScreen() {
 
           {phase === 'win' && (
             <WinPanel
-              title={`You Found +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`You Found +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -171,7 +172,7 @@ export default function TreasureChestScreen() {
             />
           )}
 
-          <Text style={s.footer}>3 chests · 1 empty · up to 5 GH/s per win</Text>
+          <Text style={s.footer}>3 chests · 1 empty · up to 50 pts per win</Text>
         </>
       )}
     </GameScreenWrapper>

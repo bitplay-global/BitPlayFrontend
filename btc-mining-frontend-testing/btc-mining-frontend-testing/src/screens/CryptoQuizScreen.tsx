@@ -5,8 +5,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const QUESTIONS_PER_ROUND = 4;
@@ -127,7 +128,7 @@ export default function CryptoQuizScreen() {
     stopAll();
     const gh = ghForScore(correctRef.current);
     setWonGh(gh);
-    if (gh > 0) reward.setPendingWin(gh);
+    if (gh > 0) reward.setPendingWin(toPoints(gh));
     setPhase('done');
   }, [reward, stopAll]);
 
@@ -237,7 +238,7 @@ export default function CryptoQuizScreen() {
                 <Icon name="head-question-outline" size={40} color="#38BDF8" />
                 <Text style={s.stageTitle}>How well do you know crypto?</Text>
                 <Text style={s.stageBody}>
-                  4 right pays 5 GH/s · 3 pays 3 GH/s · 2 pays 1 GH/s
+                  4 right pays 50 pts · 3 pays 30 pts · 2 pays 10 pts
                 </Text>
               </View>
               <TouchableOpacity style={s.startBtn} activeOpacity={0.88} onPress={start}>
@@ -278,8 +279,8 @@ export default function CryptoQuizScreen() {
 
           {phase === 'done' && wonGh > 0 && (
             <WinPanel
-              title={`${correct}/${QUESTIONS_PER_ROUND} correct — +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`${correct}/${QUESTIONS_PER_ROUND} correct — +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}

@@ -5,8 +5,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const ROUND_SECONDS = 30;
@@ -102,7 +103,7 @@ export default function WordScrambleScreen() {
       if (guess === entry.word) {
         const gh = ghForWord(entry.word.length);
         setWonGh(gh);
-        reward.setPendingWin(gh);
+        reward.setPendingWin(toPoints(gh));
         setPhase('win');
       } else {
         setPhase('lose');
@@ -144,7 +145,7 @@ export default function WordScrambleScreen() {
             </View>
             <View style={s.hudChip}>
               <Text style={s.hudLabel}>WORTH</Text>
-              <Text style={s.hudVal}>{ghForWord(entry.word.length)} GH</Text>
+              <Text style={s.hudVal}>{toPoints(ghForWord(entry.word.length))} pts</Text>
             </View>
           </View>
 
@@ -187,8 +188,8 @@ export default function WordScrambleScreen() {
 
           {phase === 'win' && (
             <WinPanel
-              title={`${entry.word} — +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`${entry.word} — +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -208,7 +209,7 @@ export default function WordScrambleScreen() {
             />
           )}
 
-          <Text style={s.footer}>Longer words pay more · 8+ letters pays the full 5 GH/s</Text>
+          <Text style={s.footer}>Longer words pay more · 8+ letters pays the full 50 pts</Text>
         </>
       )}
     </GameScreenWrapper>
