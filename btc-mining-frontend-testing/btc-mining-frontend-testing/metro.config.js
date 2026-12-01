@@ -19,6 +19,26 @@ const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
  * @type {import('@react-native/metro-config').MetroConfig}
  */
 const defaultConfig = getDefaultConfig(__dirname);
+
+/**
+ * The local @mmp/react-native package is linked into node_modules. When the
+ * project is built from a substituted drive (X:\ -> D:\..., used locally to
+ * keep native paths short) the link resolves outside the project root and
+ * Metro refuses it. Watch its real folder only in that case; on CI and normal
+ * checkouts this returns [] exactly as before.
+ */
+function linkedOutsideRoot() {
+  const fs = require('fs');
+  const path = require('path');
+  const out = [];
+  try {
+    const real = fs.realpathSync(path.join(__dirname, 'node_modules', '@mmp', 'react-native'));
+    if (!real.toLowerCase().startsWith(path.resolve(__dirname).toLowerCase())) out.push(real);
+  } catch {
+    /* not installed */
+  }
+  return out;
+}
 const config = {
   transformer: {
     ...defaultConfig.transformer,
@@ -53,7 +73,10 @@ const config = {
       /node_modules\/react-native-fbsdk-next\/src\/.*/,
     ],
   },
-  watchFolders: [],
+  watchFolders: linkedOutsideRoot(),
+  // Low-RAM machines: METRO_MAX_WORKERS=2 stops the release bundle step from
+  // running out of memory while Gradle is also running. Unset = Metro default.
+  ...(process.env.METRO_MAX_WORKERS ? { maxWorkers: Number(process.env.METRO_MAX_WORKERS) } : {}),
 };
 
 module.exports = mergeConfig(defaultConfig, config);
