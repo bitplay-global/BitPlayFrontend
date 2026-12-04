@@ -9,7 +9,10 @@ import {
 import { LbMe, LbRow, SnakeProfile, snakeApi } from './api';
 import { DOWN, LEFT, RIGHT, UP } from './rules';
 
-export const LIME = '#84CC16';
+/** BitPlay cyan: selected borders, toggles, small buttons. */
+export const ACCENT = '#22D3EE';
+/** BitPlay cyan -> purple for primary buttons and the classic skin swatch. */
+export const BRAND_GRAD = ['#22D3EE', '#8B5CF6'];
 
 // ---------------------------------------------------------------- small art
 /** Maze map thumbnail: one Skia path per layout, built once. */
@@ -30,7 +33,7 @@ export function MazeThumb({ id, width, theme }: { id: MazeId; width: number; the
   return (
     <View style={{ width, height, borderRadius: 6, overflow: 'hidden', backgroundColor: T.screen }}>
       <Canvas style={{ width, height }}>
-        <Path path={path} color={T.wall} />
+        <Path path={path} color={T.brand ? T.wallHi : T.wall} />
       </Canvas>
     </View>
   );
@@ -42,7 +45,9 @@ export function SnakeSwatch({ skin, theme, size = 64 }: { skin: string; theme: s
   const S = skinOf(skin);
   const { body, alt } = skinColors(skin, theme);
   const seg = Math.round(size / 6);
-  const colors = S.rainbow ? ['#F87171', '#FACC15', '#4ADE80', '#22D3EE', '#818CF8'] : [alt, alt, body, body, body];
+  const ramp = !!T.brand && !S.body && !S.rainbow;
+  const colors = S.rainbow ? ['#F87171', '#FACC15', '#4ADE80', '#22D3EE', '#818CF8']
+    : ramp ? ['#A78BFA', '#8E9AF6', '#74AAF2', '#4CBFEF', '#2FCBEE'] : [alt, alt, body, body, body];
   return (
     <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: T.screen, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -163,16 +168,16 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
     const equipped = kind === 'skin' ? profile.equipped.skin === item.id : profile.equipped.theme === item.id;
     const affordable = profile.points >= item.price;
     return (
-      <View key={item.id} style={[s.row, equipped && { borderColor: LIME }]}>
+      <View key={item.id} style={[s.row, equipped && { borderColor: ACCENT }]}>
         <SnakeSwatch skin={kind === 'skin' ? item.id : profile.equipped.skin} theme={kind === 'theme' ? item.id : profile.equipped.theme} />
         <View style={{ flex: 1 }}>
           <Text style={s.rowName}>{item.name}</Text>
           <Text style={s.rowSub}>{owned ? (equipped ? 'Equipped' : 'Owned') : `${item.price.toLocaleString()} Play Points`}</Text>
         </View>
-        {busy === item.id ? <ActivityIndicator color={LIME} /> : equipped ? (
+        {busy === item.id ? <ActivityIndicator color={ACCENT} /> : equipped ? (
           <View style={[s.btnSm, s.btnGhost]}><Text style={s.btnSmTxt}>In use</Text></View>
         ) : owned ? (
-          <TouchableOpacity style={[s.btnSm, s.btnLime]} onPress={() => equip(kind, item.id)}><Text style={s.btnSmTxtDark}>Equip</Text></TouchableOpacity>
+          <TouchableOpacity style={[s.btnSm, s.btnAccent]} onPress={() => equip(kind, item.id)}><Text style={s.btnSmTxtDark}>Equip</Text></TouchableOpacity>
         ) : (
           <TouchableOpacity style={[s.btnSm, affordable ? s.btnGold : s.btnGhost]} disabled={!affordable} onPress={() => buy(item.id)} accessibilityLabel={`Buy ${item.name} for ${item.price} Play Points`}>
             <Text style={affordable ? s.btnSmTxtDark : s.btnSmTxt}>{item.price.toLocaleString()}</Text>
@@ -202,7 +207,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
                 <Text style={s.rowName}>{m.name}</Text>
                 <Text style={s.rowSub}>{open ? 'Unlocked' : `Score ${m.unlockScore} in ${prevName} or buy for ${m.price.toLocaleString()} pts`}</Text>
               </View>
-              {open ? <Icon name="lock-open-variant-outline" size={22} color={LIME} /> : busy === key ? <ActivityIndicator color={LIME} /> : (
+              {open ? <Icon name="lock-open-variant-outline" size={22} color={ACCENT} /> : busy === key ? <ActivityIndicator color={ACCENT} /> : (
                 <TouchableOpacity style={[s.btnSm, affordable ? s.btnGold : s.btnGhost]} disabled={!affordable} onPress={() => buy(key)} accessibilityLabel={`Unlock ${m.name} for ${m.price} Play Points`}>
                   <Text style={affordable ? s.btnSmTxtDark : s.btnSmTxt}>{m.price.toLocaleString()}</Text>
                 </TouchableOpacity>
@@ -252,7 +257,7 @@ export function LeaderboardSheet({ visible, onClose, userId, config, initialMode
         </ScrollView>
       )}
       <Tabs value={period} onChange={setPeriod} options={[['daily', 'Today'], ['weekly', 'This week'], ['all', 'All time']]} />
-      {rows == null ? <ActivityIndicator color={LIME} style={{ marginTop: 30 }} /> : (
+      {rows == null ? <ActivityIndicator color={ACCENT} style={{ marginTop: 30 }} /> : (
         <FlatList
           data={rows}
           keyExtractor={r => `${r.rank}-${r.name}`}
@@ -265,7 +270,7 @@ export function LeaderboardSheet({ visible, onClose, userId, config, initialMode
             </View>
           )}
           ListFooterComponent={me ? (
-            <View style={[s.lbRow, { borderColor: LIME, marginTop: 10 }]}>
+            <View style={[s.lbRow, { borderColor: ACCENT, marginTop: 10 }]}>
               <Text style={s.lbRank}>{me.rank ?? '-'}</Text>
               <Text style={[s.lbName, { flex: 1 }]}>You</Text>
               <Text style={s.lbScore}>{me.score.toLocaleString()}</Text>
@@ -294,7 +299,7 @@ export function HowToSheet({ visible, onClose }: { visible: boolean; onClose: ()
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         {rows.map(([icon, txt]) => (
           <View key={txt} style={s.howRow}>
-            <Icon name={icon} size={24} color={LIME} />
+            <Icon name={icon} size={24} color={ACCENT} />
             <Text style={s.howTxt}>{txt}</Text>
           </View>
         ))}
@@ -347,14 +352,14 @@ const s = StyleSheet.create({
   rowSub: { color: C.dim, fontSize: 12, marginTop: 3 },
   btnSm: { minWidth: 76, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, alignItems: 'center' },
   btnGold: { backgroundColor: C.gold },
-  btnLime: { backgroundColor: LIME },
+  btnAccent: { backgroundColor: ACCENT },
   btnGhost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.line },
   btnSmTxt: { color: C.dim, fontWeight: '800' },
   btnSmTxtDark: { color: '#0B1020', fontWeight: '800' },
   fine: { color: C.dim, fontSize: 12, textAlign: 'center', marginTop: 10, lineHeight: 17 },
   empty: { color: C.dim, textAlign: 'center', marginTop: 30 },
   chipBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
-  chipBtnOn: { backgroundColor: LIME, borderColor: LIME },
+  chipBtnOn: { backgroundColor: ACCENT, borderColor: ACCENT },
   chipTxt: { color: C.text, fontWeight: '700', fontSize: 13 },
   lbRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 12, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: 'transparent', gap: 12 },
   lbRank: { color: C.dim, fontWeight: '900', fontSize: 18, width: 34, textAlign: 'center' },

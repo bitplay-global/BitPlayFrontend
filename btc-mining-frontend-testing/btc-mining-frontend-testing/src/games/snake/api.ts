@@ -1,6 +1,6 @@
 import { SERVER_BASE_URL, getMobileSecurityHeaders } from '../../config/api';
 import { setPlayPointsBalance } from '../../services/playPoints';
-import { DEFAULT_CONFIG, DEFAULT_SKIN, DEFAULT_THEME, MAZE_IDS, MazeId, ModeId, ShopItem, SnakeConfig } from './config';
+import { DEFAULT_CONFIG, DEFAULT_SKIN, DEFAULT_THEME, FREE_ITEMS, MAZE_IDS, MazeId, ModeId, ShopItem, SnakeConfig } from './config';
 
 /**
  * Bit Snake backend (base `${SERVER_BASE_URL}/api/snake`). Points are the
@@ -22,7 +22,7 @@ export type SnakeProfile = {
 export const EMPTY_PROFILE: SnakeProfile = {
   points: 0,
   best: { classic: 0, wrap: 0, maze: { box: 0, tunnels: 0, cross: 0, spiral: 0, rooms: 0 } },
-  owned: [DEFAULT_SKIN, DEFAULT_THEME],
+  owned: [...FREE_ITEMS],
   equipped: { skin: DEFAULT_SKIN, theme: DEFAULT_THEME },
   unlockedMazes: ['box'],
   gamesPlayed: 0,
@@ -85,7 +85,7 @@ export function normProfile(p: any): SnakeProfile {
   return {
     points: num(p.points),
     best: { classic: num(b.classic), wrap: num(b.wrap), maze },
-    owned: Array.from(new Set([DEFAULT_SKIN, DEFAULT_THEME, ...owned])),
+    owned: Array.from(new Set([...FREE_ITEMS, ...owned])),
     equipped: {
       skin: typeof p.equipped?.skin === 'string' ? p.equipped.skin : DEFAULT_SKIN,
       theme: typeof p.equipped?.theme === 'string' ? p.equipped.theme : DEFAULT_THEME,

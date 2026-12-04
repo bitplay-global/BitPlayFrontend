@@ -5,6 +5,7 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
+import BrandTitle from '../components/games/BrandTitle';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useAuth } from '../auth/AuthProvider';
 import { useAdConfig } from '../providers/AdConfigProvider';
@@ -14,7 +15,7 @@ import { C, PointsPill } from '../games/runner/RunnerPanels';
 import { createClaimQueue } from '../games/shared/claimQueue';
 import { useInterstitial } from '../games/shared/useInterstitial';
 import SnakeCanvas, { SnakeHandle } from '../games/snake/SnakeCanvas';
-import { DPad, HowToSheet, LIME, LeaderboardSheet, MazeThumb, ShopSheet } from '../games/snake/SnakePanels';
+import { ACCENT, BRAND_GRAD, DPad, HowToSheet, LeaderboardSheet, MazeThumb, ShopSheet } from '../games/snake/SnakePanels';
 import { EMPTY_PROFILE, EndResult, SnakeProfile, snakeApi } from '../games/snake/api';
 import {
   COLS, DEFAULT_CONFIG, INTERSTITIAL_EVERY_GAMES, INTERSTITIAL_MIN_GAP_MS, MazeId, ModeId, ROWS, SNAKE_REWARD_LABEL,
@@ -394,7 +395,7 @@ export default function BitSnakeScreen() {
             <PointsPill points={profile.points} />
           </View>
           <View style={styles.titleWrap}>
-            <Text style={styles.title}>BIT SNAKE</Text>
+            <BrandTitle title="BIT SNAKE" />
             <Text style={styles.subtitle}>Eat bits · grow long · don’t crash</Text>
           </View>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.menuScroll} showsVerticalScrollIndicator={false}>
@@ -407,7 +408,7 @@ export default function BitSnakeScreen() {
                 const best = m.id === 'maze' ? Math.max(...Object.values(profile.best.maze)) : bestFor(profile, m.id, maze);
                 return (
                   <TouchableOpacity key={m.id} style={[styles.modeBtn, on && styles.modeBtnOn]} onPress={() => updateSettings({ mode: m.id })} accessibilityState={{ selected: on }} accessibilityLabel={`${m.label} mode`}>
-                    <Icon name={m.icon} size={22} color={on ? LIME : C.dim} />
+                    <Icon name={m.icon} size={22} color={on ? ACCENT : C.dim} />
                     <Text style={[styles.modeTxt, on && { color: '#fff' }]}>{m.label}</Text>
                     <Text style={styles.modeSub}>{best > 0 ? `Best ${best}` : m.sub}</Text>
                   </TouchableOpacity>
@@ -448,9 +449,9 @@ export default function BitSnakeScreen() {
             )}
 
             <TouchableOpacity style={styles.playBtn} onPress={startGame} disabled={loadingProfile || !config.enabled} activeOpacity={0.85} accessibilityLabel={mazeOpen ? 'Play' : 'Unlock this maze in the shop'}>
-              <LinearGradient colors={mazeOpen ? ['#A3E635', '#22C55E'] : ['#475569', '#334155']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.playGrad, !config.enabled && { opacity: 0.5 }]}>
-                {loadingProfile ? <ActivityIndicator color="#0B1020" /> : mazeOpen ? (
-                  <><Icon name="play" size={28} color="#0B1020" /><Text style={styles.playTxt}>PLAY</Text></>
+              <LinearGradient colors={mazeOpen ? BRAND_GRAD : ['#475569', '#334155']} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={[styles.playGrad, !config.enabled && { opacity: 0.5 }]}>
+                {loadingProfile ? <ActivityIndicator color="#fff" /> : mazeOpen ? (
+                  <><Icon name="play" size={28} color="#fff" /><Text style={styles.playTxt}>PLAY</Text></>
                 ) : (
                   <><Icon name="lock-open-variant-outline" size={22} color="#fff" /><Text style={[styles.playTxt, { color: '#fff', fontSize: 18 }]}>UNLOCK {mazeName(maze).toUpperCase()}</Text></>
                 )}
@@ -472,12 +473,12 @@ export default function BitSnakeScreen() {
       )}
 
       {phase === 'starting' && (
-        <View style={styles.center}><ActivityIndicator size="large" color={LIME} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={ACCENT} /></View>
       )}
 
       {phase === 'paused' && (
         <Overlay>
-          <Icon name="pause-circle-outline" size={44} color={LIME} />
+          <Icon name="pause-circle-outline" size={44} color={ACCENT} />
           <Text style={styles.ovTitle}>Paused</Text>
           <Text style={styles.ovSub}>Resuming starts a 3-2-1 countdown.</Text>
           <BigBtn label="Resume" icon="play" onPress={resume} primary />
@@ -488,7 +489,7 @@ export default function BitSnakeScreen() {
 
       {phase === 'over' && summary && (
         <Overlay>
-          <Icon name={summary.won ? 'trophy' : 'snake'} size={46} color={summary.won ? C.gold : LIME} />
+          <Icon name={summary.won ? 'trophy' : 'snake'} size={46} color={summary.won ? C.gold : ACCENT} />
           <Text style={styles.ovTitle}>{summary.won ? 'Board cleared!' : ended ? 'Game over' : 'Crashed!'}</Text>
           <Text style={styles.scoreBig}>{summary.score.toLocaleString()}</Text>
           {ended && (localBest.isBest
@@ -520,7 +521,7 @@ export default function BitSnakeScreen() {
                           {endState.r.streakBonus?.points ? <Text style={styles.pointsNote}>Streak bonus +{endState.r.streakBonus.points}</Text> : null}
                           {endState.r.reason && endState.r.granted < endState.r.asked ? <Text style={styles.pointsNote}>{endState.r.reason}</Text> : null}
                           {endState.r.unlocked.length > 0 && (
-                            <Text style={[styles.pointsNote, { color: LIME }]}>
+                            <Text style={[styles.pointsNote, { color: ACCENT }]}>
                               Unlocked: {endState.r.unlocked.map(u => mazeName(u.replace(/^maze_/, '') as MazeId)).join(', ')}
                             </Text>
                           )}
@@ -577,10 +578,10 @@ function MenuBtn({ icon, label, onPress }: { icon: string; label: string; onPres
 
 function Toggle({ icon, label, on, onPress }: { icon: string; label: string; on: boolean; onPress: () => void }) {
   return (
-    <TouchableOpacity style={[styles.toggle, on && { borderColor: LIME }]} onPress={onPress} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label}>
-      <Icon name={icon} size={18} color={on ? LIME : C.dim} />
+    <TouchableOpacity style={[styles.toggle, on && { borderColor: ACCENT }]} onPress={onPress} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label}>
+      <Icon name={icon} size={18} color={on ? ACCENT : C.dim} />
       <Text style={styles.toggleTxt}>{label}</Text>
-      <View style={[styles.knobTrack, on && { backgroundColor: LIME }]}>
+      <View style={[styles.knobTrack, on && { backgroundColor: ACCENT }]}>
         <View style={[styles.knob, on && { alignSelf: 'flex-end' }]} />
       </View>
     </TouchableOpacity>
@@ -602,26 +603,25 @@ const styles = StyleSheet.create({
   dpadWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
   titleWrap: { alignItems: 'center', marginTop: 14 },
-  title: { color: '#fff', fontSize: 44, fontWeight: '900', letterSpacing: 3, textShadowColor: 'rgba(132,204,22,0.85)', textShadowRadius: 18 },
   subtitle: { color: '#CBD5E1', fontSize: 14, marginTop: 4 },
   menuScroll: { flexGrow: 1, justifyContent: 'flex-end', paddingTop: 12 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 10, padding: 10, borderRadius: 12, backgroundColor: 'rgba(250,204,21,0.12)', borderWidth: 1, borderColor: 'rgba(250,204,21,0.4)' },
   noticeTxt: { color: C.text, flex: 1, fontSize: 13 },
   modeRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginBottom: 12 },
   modeBtn: { flex: 1, backgroundColor: 'rgba(17,24,51,0.9)', borderRadius: 14, paddingVertical: 10, alignItems: 'center', borderWidth: 1.5, borderColor: C.line },
-  modeBtnOn: { borderColor: LIME, backgroundColor: 'rgba(132,204,22,0.12)' },
+  modeBtnOn: { borderColor: ACCENT, backgroundColor: 'rgba(34,211,238,0.12)' },
   modeTxt: { color: C.dim, fontWeight: '800', fontSize: 15, marginTop: 3 },
   modeSub: { color: C.dim, fontSize: 11, marginTop: 1 },
   mazeScroll: { flexGrow: 0, flexShrink: 0 },
   mazeRow: { gap: 10, paddingHorizontal: 16, paddingBottom: 12, alignItems: 'flex-start' },
   mazeCard: { width: MAZE_CARD_W, minHeight: 150, backgroundColor: 'rgba(17,24,51,0.9)', borderRadius: 14, padding: 10, alignItems: 'center', borderWidth: 1.5, borderColor: C.line },
-  mazeCardOn: { borderColor: LIME },
+  mazeCardOn: { borderColor: ACCENT },
   lockVeil: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(7,11,24,0.6)', borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   mazeName: { color: '#fff', fontWeight: '800', fontSize: 14, marginTop: 6 },
   mazeSub: { color: C.dim, fontSize: 10.5, textAlign: 'center', marginTop: 2 },
   playBtn: { marginHorizontal: 40, borderRadius: 22, overflow: 'hidden', elevation: 6 },
   playGrad: { height: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  playTxt: { color: '#0B1020', fontSize: 26, fontWeight: '900', letterSpacing: 4 },
+  playTxt: { color: '#fff', fontSize: 26, fontWeight: '900', letterSpacing: 4 },
   bestLine: { color: C.dim, fontSize: 12, textAlign: 'center', marginTop: 8 },
   menuRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginTop: 12 },
   menuBtn: { flex: 1, backgroundColor: 'rgba(17,24,51,0.9)', borderRadius: 14, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: C.line },
@@ -646,6 +646,6 @@ const styles = StyleSheet.create({
   pointsLbl: { color: C.dim, fontSize: 12 },
   pointsNote: { color: C.dim, fontSize: 12, marginTop: 4, textAlign: 'center' },
   bigBtn: { width: '100%', height: 52, borderRadius: 14, backgroundColor: C.cardHi, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14 },
-  bigPrimary: { backgroundColor: LIME, borderColor: LIME },
+  bigPrimary: { backgroundColor: ACCENT, borderColor: ACCENT },
   bigTxt: { color: '#fff', fontSize: 16, fontWeight: '800', flexShrink: 1 },
 });

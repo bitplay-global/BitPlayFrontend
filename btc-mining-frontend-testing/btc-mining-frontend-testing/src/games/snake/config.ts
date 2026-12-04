@@ -64,9 +64,9 @@ export type SnakeConfig = {
 
 export const DEFAULT_CONFIG: SnakeConfig = {
   enabled: true,
-  pointsPerFood: 1,
-  bestBonus: 10,
-  maxPointsPerGame: 200,
+  pointsPerFood: 2,
+  bestBonus: 20,
+  maxPointsPerGame: 150,
   modes: ['classic', 'maze', 'wrap'],
   mazes: [
     { id: 'box', name: 'Box', unlockScore: 0, price: 0 },
@@ -82,6 +82,7 @@ export const DEFAULT_CONFIG: SnakeConfig = {
     { id: 'snake_skin_rainbow', name: 'Rainbow', price: 9000 },
   ],
   themes: [
+    { id: 'snake_theme_bitplay', name: 'BitPlay', price: 0 },
     { id: 'snake_theme_lcd', name: 'LCD', price: 0 },
     { id: 'snake_theme_midnight', name: 'Midnight', price: 1000 },
     { id: 'snake_theme_sunset', name: 'Sunset', price: 2500 },
@@ -89,7 +90,9 @@ export const DEFAULT_CONFIG: SnakeConfig = {
 };
 
 export const DEFAULT_SKIN = 'snake_skin_classic';
-export const DEFAULT_THEME = 'snake_theme_lcd';
+export const DEFAULT_THEME = 'snake_theme_bitplay';
+/** Free items: always owned (mirrors the server's FREE_ITEMS). */
+export const FREE_ITEMS = [DEFAULT_SKIN, DEFAULT_THEME, 'snake_theme_lcd'];
 
 // ---------------------------------------------------------------- mazes
 /**
@@ -290,9 +293,19 @@ export type ThemeDef = {
   bg: string; bgEdge: string; screen: string; grid: string; wall: string; wallHi: string;
   ink: string; inkHi: string; food: string; foodHi: string; bug: string; bugHi: string;
   hud: string; hudDim: string; frame: string; pixelGrid: boolean;
+  /**
+   * BitPlay look: the classic skin fades cyan -> purple along its length and
+   * the food coin gets the brand gradient + a white B.
+   */
+  brand?: boolean;
 };
 
 export const THEMES: Record<string, ThemeDef> = {
+  snake_theme_bitplay: {
+    bg: '#0A0A1A', bgEdge: '#1E1B4B', screen: '#0D0D26', grid: '#14304A', wall: '#3B1A7A', wallHi: '#22D3EE',
+    ink: '#22D3EE', inkHi: '#A78BFA', food: '#22D3EE', foodHi: '#A78BFA', bug: '#C084FC', bugHi: '#F5D0FE',
+    hud: '#F8FAFC', hudDim: '#67E8F9', frame: '#2E1F6B', pixelGrid: true, brand: true,
+  },
   snake_theme_lcd: {
     bg: '#0B1220', bgEdge: '#1B2A12', screen: '#A6C93A', grid: '#97B932', wall: '#2E3F14', wallHi: '#45591F',
     ink: '#1D2A0C', inkHi: '#34481A', food: '#1D2A0C', foodHi: '#5C7424', bug: '#3A1F0C', bugHi: '#7A3E16',

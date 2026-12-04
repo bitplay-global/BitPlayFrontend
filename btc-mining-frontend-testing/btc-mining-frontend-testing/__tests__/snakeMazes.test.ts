@@ -58,7 +58,10 @@ describe('Bit Snake unlocks and config', () => {
       ['box', 0, 0], ['tunnels', 30, 800], ['cross', 40, 1500], ['spiral', 50, 2500], ['rooms', 60, 4000],
     ]);
     expect(DEFAULT_CONFIG.skins.map(s => s.price)).toEqual([0, 1500, 4000, 9000]);
-    expect(DEFAULT_CONFIG.themes.map(s => s.price)).toEqual([0, 1000, 2500]);
+    expect(DEFAULT_CONFIG.themes.map(s => [s.id, s.price])).toEqual([
+      ['snake_theme_bitplay', 0], ['snake_theme_lcd', 0], ['snake_theme_midnight', 1000], ['snake_theme_sunset', 2500],
+    ]);
+    expect([DEFAULT_CONFIG.pointsPerFood, DEFAULT_CONFIG.bestBonus, DEFAULT_CONFIG.maxPointsPerGame]).toEqual([2, 20, 150]);
   });
 
   it('normalises config and profile defensively', () => {
@@ -73,6 +76,8 @@ describe('Bit Snake unlocks and config', () => {
     expect(p.best.maze.box).toBe(0);
     expect(p.unlockedMazes).toEqual(['box', 'cross']);
     expect(p.equipped.skin).toBe('snake_skin_classic');
+    expect(p.equipped.theme).toBe('snake_theme_bitplay');
+    expect(p.owned).toEqual(expect.arrayContaining(['snake_skin_classic', 'snake_theme_bitplay', 'snake_theme_lcd']));
   });
 
   it('turns any server seed into a 32-bit int', () => {

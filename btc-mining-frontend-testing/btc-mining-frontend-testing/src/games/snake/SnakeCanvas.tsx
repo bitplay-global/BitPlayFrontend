@@ -1,6 +1,6 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { GestureResponderEvent, Platform, StyleSheet, View } from 'react-native';
-import { Canvas, PaintStyle, Picture, Skia, SkPicture, StrokeCap, matchFont } from '@shopify/react-native-skia';
+import { Canvas, PaintStyle, Picture, Skia, SkPicture, StrokeCap, TileMode, matchFont } from '@shopify/react-native-skia';
 import { runOnJS, runOnUI, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import {
   EV_BONUS, EV_DEAD, EV_EAT, Game, ST_DEAD, RoundSummary, DOWN, LEFT, RIGHT, UP,
@@ -51,7 +51,11 @@ function makeRes(): Res {
   stroke.setStrokeCap(StrokeCap.Round);
   const text = Skia.Paint();
   text.setAntiAlias(true);
-  return { fill, stroke, text, path: Skia.Path.Make(), fontS: font(11), fontM: font(20), fontL: font(30), fontXL: font(84) };
+  const brand = Skia.Shader.MakeLinearGradient(
+    { x: -1, y: 1 }, { x: 1, y: -1 },
+    [Skia.Color('#22D3EE'), Skia.Color('#A78BFA')], null, TileMode.Clamp,
+  );
+  return { fill, stroke, text, path: Skia.Path.Make(), fontS: font(11), fontM: font(20), fontL: font(30), fontXL: font(84), brand };
 }
 
 /**

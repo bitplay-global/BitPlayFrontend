@@ -11,7 +11,7 @@
  * once per theme/skin change, and the static board (screen, pixel grid,
  * walls) is recorded once into its own picture and replayed every frame.
  */
-import { ClipOp, Skia, SkCanvas, SkFont, SkPaint, SkPath, SkPicture } from '@shopify/react-native-skia';
+import { ClipOp, Skia, SkCanvas, SkFont, SkPaint, SkPath, SkPicture, SkShader } from '@shopify/react-native-skia';
 import { BONUS_MS, COUNTDOWN_MS, RAINBOW, SKINS, THEMES, DEFAULT_SKIN, DEFAULT_THEME } from './config';
 import { Game, ST_COUNT, ST_DEAD, ST_PLAY, ST_READY, dxOf, dyOf, headCell, segAt } from './rules';
 
@@ -19,6 +19,8 @@ export type Res = {
   fill: SkPaint; stroke: SkPaint; text: SkPaint;
   path: SkPath;
   fontS: SkFont; fontM: SkFont; fontL: SkFont; fontXL: SkFont;
+  /** BitPlay cyan -> purple over the unit square [-1, 1] (bottom-left to top-right). Created once. */
+  brand: SkShader;
 };
 
 export type Layout = {
@@ -33,6 +35,10 @@ export type Look = Layout & {
   bw: number; bh: number;
   pal: any;
   rainbow: any[];
+  /** Cyan -> purple steps for the classic skin on the BitPlay theme. */
+  ramp: any[]; isRamp: boolean;
+  /** BitPlay theme: gradient food coin with a white B. */
+  brand: boolean;
   glow: boolean; isRainbow: boolean;
   pixel: boolean;
   best: number;
@@ -86,6 +92,44 @@ function textCentered(c: SkCanvas, s: string, x: number, y: number, p: SkPaint, 
   c.drawText(s, x - w / 2, y, p, f);
 }
 
+function hex2(v: number) {
+  'worklet';
+  const s = Math.round(v).toString(16);
+  return s.length < 2 ? '0' + s : s;
+}
+
+/** Linear mix of two #RRGGBB colours (only when colours are rebuilt). */
+function mixHex(a: string, b: string, t: number) {
+  'worklet';
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const r = ((pa >> 16) & 255) + ((((pb >> 16) & 255) - ((pa >> 16) & 255)) * t);
+  const g = ((pa >> 8) & 255) + ((((pb >> 8) & 255) - ((pa >> 8) & 255)) * t);
+  const bl = (pa & 255) + (((pb & 255) - (pa & 255)) * t);
+  return '#' + hex2(r) + hex2(g) + hex2(bl);
+}
+
+const RAMP_STEPS = 16;
+
+/**
+ * The B of the BitPlay mark in unit space, centred: outer shape in `bCol`,
+ * counters (holes) painted with `holeSh` (or `holeCol`) so they match the
+ * disc underneath.
+ */
+function markB(L: Look, c: SkCanvas, f: SkPaint, a: number, bCol: any, holeCol: any, holeSh: SkShader | null) {
+  'worklet';
+  const ox = 0.52;
+  col(f, bCol, a);
+  rrect(L, c, f, ox - 0.97, -0.74, 0.58, 0.8, 0.26);
+  rrect(L, c, f, ox - 0.97, -0.06, 0.9, 0.82, 0.36);
+  rect(L, c, f, ox - 0.97, -0.74, 0.3, 1.5);
+  col(f, holeCol, a);
+  if (holeSh) f.setShader(holeSh);
+  rrect(L, c, f, ox - 0.67, -0.58, 0.14, 0.46, 0.07);
+  rrect(L, c, f, ox - 0.67, 0.08, 0.42, 0.52, 0.2);
+  if (holeSh) f.setShader(null);
+}
+
 // ---------------------------------------------------------------- look
 export function makeLook(lay: Layout, cols: number, rows: number): Look {
   'worklet';
@@ -93,7 +137,7 @@ export function makeLook(lay: Layout, cols: number, rows: number): Look {
   return {
     ...lay,
     bw: lay.cell * cols, bh: lay.cell * rows,
-    pal: null, rainbow: [], glow: false, isRainbow: false, pixel: true, best: 0, board: null,
+    pal: null, rainbow: [], ramp: [], isRamp: false, brand: false, glow: false, isRainbow: false, pixel: true, best: 0, board: null,
     R, RR: { rect: { x: 0, y: 0, width: 0, height: 0 }, rx: 0, ry: 0 },
   };
 }
@@ -111,10 +155,17 @@ export function setColors(L: Look, themeId: string, skinId: string) {
     body: Skia.Color(S.body || T.ink), alt: Skia.Color(S.bodyAlt || T.inkHi),
     eye: Skia.Color(S.eye), pupil: Skia.Color(S.pupil),
     red: Skia.Color('#EF4444'), white: Skia.Color('#FFFFFF'), black: Skia.Color('#000000'), gold: Skia.Color('#FACC15'),
+    coinB: Skia.Color(T.brand ? '#FFFFFF' : T.screen),
   };
   const rb: any[] = [];
   for (let i = 0; i < RAINBOW.length; i++) rb.push(Skia.Color(RAINBOW[i]));
   L.rainbow = rb;
+  // classic skin on the BitPlay theme: cyan head fading to purple at the tail
+  const rp: any[] = [];
+  for (let i = 0; i < RAMP_STEPS; i++) rp.push(Skia.Color(mixHex('#22D3EE', '#A78BFA', i / (RAMP_STEPS - 1))));
+  L.ramp = rp;
+  L.brand = !!T.brand;
+  L.isRamp = !!T.brand && !S.body && !S.rainbow;
   L.glow = !!S.glow;
   L.isRainbow = !!S.rainbow;
   L.pixel = !!T.pixelGrid;
@@ -167,10 +218,35 @@ export function buildBoard(L: Look, g: Game, res: Res) {
     if (g.walls[i] !== 1) continue;
     const x = L.ox + (i % g.cols) * k;
     const y = L.oy + Math.floor(i / g.cols) * k;
+    if (L.brand) {
+      // BitPlay: solid indigo blocks, cyan edge wherever a wall meets open board
+      col(f, P.wall, 1);
+      rect(L, c, f, x, y, k, k);
+      continue;
+    }
     col(f, P.wall, 1);
     rrect(L, c, f, x + 0.5, y + 0.5, k - 1, k - 1, k * 0.18);
     col(f, P.wallHi, 1);
     rrect(L, c, f, x + k * 0.18, y + k * 0.18, k * 0.64, k * 0.22, k * 0.1);
+  }
+  if (L.brand) {
+    st.setStrokeWidth(Math.max(1, k * 0.1));
+    col(st, P.wallHi, 0.9);
+    for (let i = 0; i < g.n; i++) {
+      if (g.walls[i] !== 1) continue;
+      const gx = i % g.cols;
+      const gy = Math.floor(i / g.cols);
+      const x = L.ox + gx * k;
+      const y = L.oy + gy * k;
+      if (gx > 0 && g.walls[i - 1] !== 1) c.drawLine(x, y, x, y + k, st);
+      if (gx < g.cols - 1 && g.walls[i + 1] !== 1) c.drawLine(x + k, y, x + k, y + k, st);
+      if (gy > 0 && g.walls[i - g.cols] !== 1) c.drawLine(x, y, x + k, y, st);
+      if (gy < g.rows - 1 && g.walls[i + g.cols] !== 1) c.drawLine(x, y + k, x + k, y + k, st);
+    }
+    // thin cyan rim round the screen
+    st.setStrokeWidth(1.5);
+    col(st, P.wallHi, 0.45);
+    rrect(L, c, st, L.ox - 2, L.oy - 2, L.bw + 4, L.bh + 4, 6);
   }
   const pic = rec.finishRecordingAsPicture();
   const old = L.board;
@@ -196,18 +272,27 @@ function drawFood(L: Look, g: Game, c: SkCanvas, res: Res) {
   const x = cx(L, g.food, g.cols);
   const y = cy(L, g.food, g.cols);
   const pulse = 1 + 0.08 * Math.sin(g.t / 140);
-  const r = L.cell * 0.36 * pulse;
-  // a "bit": a rotated square with a bright core
-  const p = res.path;
-  p.reset();
-  p.moveTo(x, y - r); p.lineTo(x + r, y); p.lineTo(x, y + r); p.lineTo(x - r, y); p.close();
-  col(f, P.food, 1);
-  c.drawPath(p, f);
+  const r = L.cell * 0.44 * pulse;
+  // a BitPlay coin: rim, face (brand gradient on the BitPlay theme, the
+  // theme's food colour elsewhere) and a B
+  c.save();
+  c.translate(x, y);
+  c.scale(r, r);
+  if (L.brand) {
+    col(f, P.food, 0.22);
+    c.drawCircle(0, 0, 1.35, f);
+  }
   col(f, P.foodHi, 1);
-  const r2 = r * 0.42;
-  p.reset();
-  p.moveTo(x, y - r2); p.lineTo(x + r2, y); p.lineTo(x, y + r2); p.lineTo(x - r2, y); p.close();
-  c.drawPath(p, f);
+  c.drawCircle(0, 0, 1, f);
+  col(f, P.food, 1);
+  if (L.brand) f.setShader(res.brand);
+  c.drawCircle(0, 0, 0.82, f);
+  if (L.brand) f.setShader(null);
+  if (r > 3) {
+    c.scale(0.66, 0.66);
+    markB(L, c, f, 1, P.coinB, P.food, L.brand ? res.brand : null);
+  }
+  c.restore();
 }
 
 function drawBonus(L: Look, g: Game, c: SkCanvas, res: Res) {
@@ -262,9 +347,14 @@ function segLine(L: Look, g: Game, c: SkCanvas, st: SkPaint, a: number, b: numbe
   c.drawLine(bx - ux * L.cell, by - uy * L.cell, bx, by, st);
 }
 
-function bodyColor(L: Look, i: number, t: number) {
+function bodyColor(L: Look, i: number, t: number, n: number) {
   'worklet';
   const P = L.pal;
+  if (L.isRamp) {
+    const m = L.ramp.length;
+    const k = n > 1 ? Math.round((i / (n - 1)) * (m - 1)) : 0;
+    return L.ramp[k < 0 ? 0 : k >= m ? m - 1 : k];
+  }
   if (L.isRainbow) {
     const n = L.rainbow.length;
     return L.rainbow[(i + Math.floor(t / 90)) % n];
@@ -332,16 +422,16 @@ function drawSnake(L: Look, g: Game, c: SkCanvas, res: Res) {
   // body, tail first so the head sits on top
   if (g.len >= 2) {
     // tail stub
-    col(st, bodyColor(L, g.len - 1, g.t), 1);
+    col(st, bodyColor(L, g.len - 1, g.t, g.len), 1);
     if (tx !== cx(L, tail, g.cols) || ty !== cy(L, tail, g.cols)) {
       c.drawLine(tx, ty, cx(L, tail, g.cols), cy(L, tail, g.cols), st);
     }
     for (let i = g.len - 1; i >= 2; i--) {
-      col(st, bodyColor(L, i - 1, g.t), 1);
+      col(st, bodyColor(L, i - 1, g.t, g.len), 1);
       segLine(L, g, c, st, segAt(g, i), segAt(g, i - 1));
     }
     // neck to the interpolated head
-    col(st, bodyColor(L, 0, g.t), 1);
+    col(st, bodyColor(L, 0, g.t, g.len), 1);
     const n1 = segAt(g, 1);
     const nx = cx(L, n1, g.cols);
     const ny = cy(L, n1, g.cols);
@@ -354,7 +444,7 @@ function drawSnake(L: Look, g: Game, c: SkCanvas, res: Res) {
   const fy = dyOf(g.dir);
   const pxp = -fy;
   const pyp = fx;
-  col(f, L.isRainbow ? L.rainbow[Math.floor(g.t / 90) % L.rainbow.length] : P.body, 1);
+  col(f, L.isRainbow ? L.rainbow[Math.floor(g.t / 90) % L.rainbow.length] : L.isRamp ? L.ramp[0] : P.body, 1);
   c.drawCircle(hx + fx * k * 0.04, hy + fy * k * 0.04, k * 0.46, f);
   if (L.glow) {
     col(f, P.alt, 0.25);
