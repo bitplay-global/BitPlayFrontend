@@ -74,8 +74,8 @@ export interface GameEntry {
  * screen still exports its max on the old GH scale, converted here.
  */
 const ALL_GAMES: GameEntry[] = [
-  { name: 'Bit Runner', icon: 'run-fast', color: '#22d3ee', route: 'BitRunner', category: 'Featured', desc: 'Dodge, jump and slide through 6 stages', rewardLabel: RUNNER_REWARD_LABEL },
-  { name: 'Bit Snake', icon: 'snake', color: '#84cc16', route: 'BitSnake', category: 'Featured', desc: 'Classic snake: eat, grow, don’t crash', rewardLabel: BIT_SNAKE_REWARD_LABEL },
+  { name: 'Bit Runner', icon: 'run-fast', iconImage: require('../assets/images/icon_bit_runner.png'), color: '#22d3ee', route: 'BitRunner', category: 'Featured', desc: 'Dodge, jump and slide through 6 stages', rewardLabel: RUNNER_REWARD_LABEL },
+  { name: 'Bit Snake', icon: 'snake', iconImage: require('../assets/images/icon_bit_snake.png'), color: '#a78bfa', route: 'BitSnake', category: 'Featured', desc: 'Classic snake: eat, grow, don’t crash', rewardLabel: BIT_SNAKE_REWARD_LABEL },
   { name: 'BTC Trading', icon: 'bitcoin', iconImage: require('../assets/images/icon_btc_trading.png'), color: '#f59e0b', route: 'TradingScreen', category: 'Featured', desc: 'Trade BTC and earn rewards', rewardLabel: `+${toPoints(TRADING_WIN_GH)} pts` },
   { name: 'Spin & Win', icon: 'rotate-3d-variant', iconImage: require('../assets/images/game_spin.png'), color: '#22d3ee', route: 'SpinAndWin', category: 'Featured', desc: 'Spin the wheel, win rewards', rewardLabel: `Up to ${toPoints(SPIN_MAX_GH)} pts` },
   { name: 'Memory Match', icon: 'cards', iconImage: require('../assets/images/icon_memory_match.png'), color: '#7c3aed', route: 'MemoryCardMatch', category: 'Featured', desc: 'Match all the pairs', rewardLabel: `+${toPoints(MEMORY_WIN_GH)} pts` },
