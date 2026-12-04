@@ -83,6 +83,7 @@ import WhackABlockScreen from './src/screens/WhackABlockScreen';
 import StackTowerScreen from './src/screens/StackTowerScreen';
 import BitRunnerScreen from './src/screens/BitRunnerScreen';
 import BitSnakeScreen from './src/screens/BitSnakeScreen';
+import BitChaseScreen from './src/screens/BitChaseScreen';
 import CrashCashOutScreen from './src/screens/CrashCashOutScreen';
 import CryptoQuizScreen from './src/screens/CryptoQuizScreen';
 import ColorClashScreen from './src/screens/ColorClashScreen';
@@ -188,6 +189,7 @@ const AppNavigator = () => {
           <RootStack.Screen name="StackTower">{() => <GameErrorBoundary><StackTowerScreen /></GameErrorBoundary>}</RootStack.Screen>
           <RootStack.Screen name="BitRunner" options={{ gestureEnabled: false }}>{() => <GameErrorBoundary><BitRunnerScreen /></GameErrorBoundary>}</RootStack.Screen>
           <RootStack.Screen name="BitSnake" options={{ gestureEnabled: false }}>{() => <GameErrorBoundary><BitSnakeScreen /></GameErrorBoundary>}</RootStack.Screen>
+          <RootStack.Screen name="BitChase" options={{ gestureEnabled: false }}>{() => <GameErrorBoundary><BitChaseScreen /></GameErrorBoundary>}</RootStack.Screen>
           <RootStack.Screen name="CrashCashOut">{() => <GameErrorBoundary><CrashCashOutScreen /></GameErrorBoundary>}</RootStack.Screen>
           <RootStack.Screen name="CryptoQuiz">{() => <GameErrorBoundary><CryptoQuizScreen /></GameErrorBoundary>}</RootStack.Screen>
           <RootStack.Screen name="ColorClash">{() => <GameErrorBoundary><ColorClashScreen /></GameErrorBoundary>}</RootStack.Screen>
