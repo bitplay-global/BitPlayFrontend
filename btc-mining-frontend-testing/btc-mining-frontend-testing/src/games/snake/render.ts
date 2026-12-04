@@ -13,7 +13,7 @@
  */
 import { ClipOp, Skia, SkCanvas, SkFont, SkPaint, SkPath, SkPicture } from '@shopify/react-native-skia';
 import { BONUS_MS, COUNTDOWN_MS, RAINBOW, SKINS, THEMES, DEFAULT_SKIN, DEFAULT_THEME } from './config';
-import { Game, ST_COUNT, ST_DEAD, ST_PLAY, dxOf, dyOf, headCell, segAt } from './rules';
+import { Game, ST_COUNT, ST_DEAD, ST_PLAY, ST_READY, dxOf, dyOf, headCell, segAt } from './rules';
 
 export type Res = {
   fill: SkPaint; stroke: SkPaint; text: SkPaint;
@@ -460,7 +460,8 @@ export function render(L: Look, g: Game, c: SkCanvas, res: Res) {
     col(res.fill, L.pal.bg, 1);
     rect(L, c, res.fill, 0, 0, L.W, L.H);
   }
-  drawHud(L, g, c, res);
+  // no HUD on the menu preview (it sat behind the back button)
+  if (g.state !== ST_READY) drawHud(L, g, c, res);
   c.save();
   const R = L.R;
   R.x = L.ox - 1; R.y = L.oy - 1; R.width = L.bw + 2; R.height = L.bh + 2;

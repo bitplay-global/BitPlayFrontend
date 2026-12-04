@@ -226,7 +226,7 @@ export function makeGame(): Game {
   };
 }
 
-/** Set up a fresh round. The snake faces right with its body trailing left. */
+/** Set up a fresh round. The snake faces right (body trailing left) or up (body below). */
 export function resetGame(g: Game, mode: number, maze: string, seed: number) {
   'worklet';
   g.mode = mode;
@@ -236,12 +236,14 @@ export function resetGame(g: Game, mode: number, maze: string, seed: number) {
   const st = mode === MODE_MAZE ? ((MAZE_STARTS as any)[maze] || OPEN_START) : OPEN_START;
   g.head = START_LENGTH - 1;
   g.len = START_LENGTH;
+  const up = !!st.up;
   for (let i = 0; i < START_LENGTH; i++) {
-    const c = st.y * g.cols + (st.x - (START_LENGTH - 1 - i));
+    const back = START_LENGTH - 1 - i;
+    const c = up ? (st.y + back) * g.cols + st.x : st.y * g.cols + (st.x - back);
     g.ring[i] = c;
     g.occ[c] += 1;
   }
-  g.dir = RIGHT;
+  g.dir = up ? UP : RIGHT;
   g.qn = 0;
   g.grow = 0;
   g.seed = seed | 0;

@@ -24,6 +24,9 @@ import { RoundSummary } from '../games/snake/rules';
 import { Layout } from '../games/snake/render';
 import { buzz, loadSettings, saveSettings, SnakeSettings } from '../games/snake/settings';
 
+/** Maze picker card width (also used to scroll the selected card into view). */
+const MAZE_CARD_W = 112;
+
 /** Shown in Game Zone. Rewards are Play Points (shared with every game), never GH/s. */
 export const BIT_SNAKE_REWARD_LABEL = SNAKE_REWARD_LABEL;
 
@@ -52,6 +55,7 @@ export default function BitSnakeScreen() {
   const { ads } = useAdConfig();
 
   const canvas = useRef<SnakeHandle>(null);
+  const mazeScroll = useRef<ScrollView>(null);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
@@ -412,7 +416,17 @@ export default function BitSnakeScreen() {
             </View>
 
             {mode === 'maze' && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mazeRow}>
+              <ScrollView
+                ref={mazeScroll}
+                horizontal
+                style={styles.mazeScroll}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.mazeRow}
+                onContentSizeChange={() => {
+                  const i = config.mazes.findIndex(m => m.id === maze);
+                  if (i > 0) mazeScroll.current?.scrollTo({ x: Math.max(0, i * (MAZE_CARD_W + 10) - 16), animated: false });
+                }}
+              >
                 {config.mazes.map(m => {
                   const open = isMazeUnlocked(m.id, profile.unlockedMazes, profile.best.maze, config.mazes);
                   const on = maze === m.id;
@@ -598,8 +612,9 @@ const styles = StyleSheet.create({
   modeBtnOn: { borderColor: LIME, backgroundColor: 'rgba(132,204,22,0.12)' },
   modeTxt: { color: C.dim, fontWeight: '800', fontSize: 15, marginTop: 3 },
   modeSub: { color: C.dim, fontSize: 11, marginTop: 1 },
-  mazeRow: { gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
-  mazeCard: { width: 112, backgroundColor: 'rgba(17,24,51,0.9)', borderRadius: 14, padding: 10, alignItems: 'center', borderWidth: 1.5, borderColor: C.line },
+  mazeScroll: { flexGrow: 0, flexShrink: 0 },
+  mazeRow: { gap: 10, paddingHorizontal: 16, paddingBottom: 12, alignItems: 'flex-start' },
+  mazeCard: { width: MAZE_CARD_W, minHeight: 150, backgroundColor: 'rgba(17,24,51,0.9)', borderRadius: 14, padding: 10, alignItems: 'center', borderWidth: 1.5, borderColor: C.line },
   mazeCardOn: { borderColor: LIME },
   lockVeil: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(7,11,24,0.6)', borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   mazeName: { color: '#fff', fontWeight: '800', fontSize: 14, marginTop: 6 },

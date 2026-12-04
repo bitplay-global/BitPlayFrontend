@@ -251,9 +251,13 @@ export const MAZE_LAYOUTS: Record<MazeId, string[]> = {
   ],
 };
 
-/** Snake head start cell; the body trails behind it, facing right. */
-export type StartDef = { x: number; y: number };
-export const OPEN_START: StartDef = { x: 6, y: 14 };
+/**
+ * Snake head start cell; the body trails behind it, facing right -- or facing
+ * up when `up` is set (body trailing below).
+ */
+export type StartDef = { x: number; y: number; up?: boolean };
+/** Classic/Wrap: centre of the board heading up the long axis (15 cells of room). */
+export const OPEN_START: StartDef = { x: 10, y: 15, up: true };
 export const MAZE_STARTS: Record<MazeId, StartDef> = {
   box: { x: 5, y: 6 },
   tunnels: { x: 5, y: 3 },

@@ -38,12 +38,12 @@ function place(g: Game, cells: number[], dir: number) {
 const body = (g: Game) => Array.from({ length: g.len }, (_, i) => segAt(g, i));
 
 describe('Bit Snake rules: setup and speed', () => {
-  it('starts with length 3 facing right at the start cell', () => {
+  it('starts with length 3 in the middle, facing up', () => {
     const g = fresh();
     expect(g.len).toBe(START_LENGTH);
     expect(headCell(g)).toBe(at(OPEN_START.x, OPEN_START.y));
-    expect(body(g)).toEqual([at(6, 14), at(5, 14), at(4, 14)]);
-    expect(g.dir).toBe(RIGHT);
+    expect(body(g)).toEqual([at(10, 15), at(10, 16), at(10, 17)]);
+    expect(g.dir).toBe(UP);
     expect(g.food).toBeGreaterThanOrEqual(0);
     expect(g.occ[g.food]).toBe(0);
   });
@@ -70,9 +70,9 @@ describe('Bit Snake rules: movement and growth', () => {
   it('moves one cell per tick and keeps its length', () => {
     const g = fresh();
     tick(g);
-    expect(headCell(g)).toBe(at(7, 14));
+    expect(headCell(g)).toBe(at(10, 14)); // one cell up from the centre start
     expect(g.len).toBe(3);
-    expect(g.occ[at(4, 14)]).toBe(0);
+    expect(g.occ[at(10, 17)]).toBe(0);
   });
 
   it('eats food, grows by one on the next move, scores food x level', () => {
@@ -256,7 +256,7 @@ describe('Bit Snake rules: input queue', () => {
     const g = fresh();
     startCountdown(g);
     expect(g.state).toBe(ST_COUNT);
-    expect(enqueue(g, UP)).toBe(true);
+    expect(enqueue(g, LEFT)).toBe(true); // facing up at the start: a sideways turn
     pauseGame(g);
     expect(g.state).toBe(ST_PAUSE);
     expect(g.qn).toBe(0);
@@ -291,7 +291,7 @@ describe('Bit Snake rules: timing, countdown, pause, continue', () => {
     advance(g, 5000);
     expect(headCell(g)).toBe(h); // 200ms
     advance(g, 5000);
-    expect(headCell(g)).toBe(h + 1); // 300ms: exactly one cell
+    expect(headCell(g)).toBe(h - COLS); // 300ms: exactly one cell (up)
   });
 
   it('continue points the head at the roomiest safe neighbour and counts down', () => {
