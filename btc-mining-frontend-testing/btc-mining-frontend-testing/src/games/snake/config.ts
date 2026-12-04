@@ -19,11 +19,15 @@ export const ROWS = 28;
 export const CELLS = COLS * ROWS;
 
 export const START_LENGTH = 3;
-export const TICK_START_MS = 150;
-export const TICK_FLOOR_MS = 70;
-/** Interval multiplier per speed level (8% faster each level). */
-export const TICK_FACTOR = 0.92;
-export const FOOD_PER_LEVEL = 5;
+/**
+ * Speed: starts gentle (~3.6 cells/s) and ramps slowly -- 7% faster every 6
+ * food, so level 10 (~146ms, ~6.8 cells/s) takes 54 food to reach.
+ */
+export const TICK_START_MS = 280;
+export const TICK_FLOOR_MS = 120;
+/** Interval multiplier per speed level (7% faster each level). */
+export const TICK_FACTOR = 0.93;
+export const FOOD_PER_LEVEL = 6;
 export const MAX_LEVEL = 10;
 /** A bonus bug appears after every Nth food. */
 export const BONUS_EVERY = 6;

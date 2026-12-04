@@ -48,17 +48,17 @@ describe('Bit Snake rules: setup and speed', () => {
     expect(g.occ[g.food]).toBe(0);
   });
 
-  it('speeds up ~8% every 5 food, levels 1..10, floor 70ms', () => {
+  it('starts slow and speeds up ~7% every 6 food, levels 1..10, floor 120ms', () => {
     expect(levelFor(0)).toBe(1);
-    expect(levelFor(4)).toBe(1);
-    expect(levelFor(5)).toBe(2);
-    expect(levelFor(45)).toBe(10);
+    expect(levelFor(5)).toBe(1);
+    expect(levelFor(6)).toBe(2);
+    expect(levelFor(54)).toBe(10);
     expect(levelFor(500)).toBe(10);
-    expect(tickFor(1)).toBe(150);
-    expect(tickFor(2)).toBe(138);
+    expect(tickFor(1)).toBe(280);
+    expect(tickFor(2)).toBe(260);
     for (let l = 2; l <= 10; l++) expect(tickFor(l)).toBeLessThan(tickFor(l - 1));
-    expect(tickFor(10)).toBeGreaterThanOrEqual(70);
-    expect(tickFor(30)).toBe(70);
+    expect(tickFor(10)).toBe(146);
+    expect(tickFor(30)).toBe(120);
   });
 
   it('places food deterministically from the seed', () => {
@@ -91,13 +91,13 @@ describe('Bit Snake rules: movement and growth', () => {
   it('uses the speed level at the time of eating', () => {
     const g = fresh();
     place(g, [at(5, 5), at(4, 5), at(3, 5)], RIGHT);
-    g.eaten = 4; // the 5th food levels up
+    g.eaten = 5; // the 6th food levels up
     g.food = at(6, 5);
     const ev = tick(g);
     expect(ev & EV_LEVEL).toBeTruthy();
     expect(g.score).toBe(1);
     expect(g.level).toBe(2);
-    expect(g.tickMs).toBe(138);
+    expect(g.tickMs).toBe(260);
   });
 
   it('spawns a bonus bug after every 6th food that expires after 5s', () => {
@@ -160,7 +160,8 @@ describe('Bit Snake rules: collisions, wall grace and wrap', () => {
     g.acc = 0;
     g.waitMs = g.tickMs;
     expect(advance(g, 100)).toBe(0);
-    expect(advance(g, 50) & EV_GRACE).toBeTruthy();
+    expect(advance(g, 100)).toBe(0);
+    expect(advance(g, 80) & EV_GRACE).toBeTruthy(); // first tick at 280ms
     expect(advance(g, 100) & EV_DEAD).toBeFalsy();
     expect(advance(g, 60) & EV_DEAD).toBeTruthy();
   });
@@ -286,9 +287,11 @@ describe('Bit Snake rules: timing, countdown, pause, continue', () => {
     const g = fresh();
     const h = headCell(g);
     advance(g, 5000);
-    expect(headCell(g)).toBe(h); // only 100ms simulated: not a full 150ms tick yet
+    expect(headCell(g)).toBe(h); // only 100ms simulated: not a full 280ms tick yet
     advance(g, 5000);
-    expect(headCell(g)).toBe(h + 1);
+    expect(headCell(g)).toBe(h); // 200ms
+    advance(g, 5000);
+    expect(headCell(g)).toBe(h + 1); // 300ms: exactly one cell
   });
 
   it('continue points the head at the roomiest safe neighbour and counts down', () => {
