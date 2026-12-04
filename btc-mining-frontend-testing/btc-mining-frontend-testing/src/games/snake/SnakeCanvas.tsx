@@ -3,7 +3,7 @@ import { GestureResponderEvent, Platform, StyleSheet, View } from 'react-native'
 import { Canvas, PaintStyle, Picture, Skia, SkPicture, StrokeCap, matchFont } from '@shopify/react-native-skia';
 import { runOnJS, runOnUI, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import {
-  EV_BONUS, EV_DEAD, EV_EAT, Game, RoundSummary, DOWN, LEFT, RIGHT, UP,
+  EV_BONUS, EV_DEAD, EV_EAT, Game, ST_DEAD, RoundSummary, DOWN, LEFT, RIGHT, UP,
   advance, enqueue, makeGame, pauseGame, resetGame, resumeGame, reviveGame, startCountdown, summarize,
 } from './rules';
 import { Layout, Look, Res, buildBoard, disposeLook, makeLook, render, setColors } from './render';
@@ -21,6 +21,8 @@ export type SnakeHandle = {
   revive: () => void;
   /** Stop the frame loop (game over sheet showing). */
   stop: () => void;
+  /** End the round now (from the pause sheet); reports it through onDeath. */
+  forfeit: () => void;
   input: (dir: number) => void;
 };
 
@@ -201,6 +203,17 @@ const SnakeCanvas = forwardRef<SnakeHandle, Props>(function SnakeCanvas(props, r
     },
     stop: () => {
       frame.setActive(false);
+    },
+    forfeit: () => {
+      frame.setActive(false);
+      runOnUI(() => {
+        'worklet';
+        const g = game.value;
+        if (!g || g.state === ST_DEAD) return;
+        g.state = ST_DEAD;
+        g.deadMs = 10000;
+        runOnJS(emitDeath)(summarize(g));
+      })();
     },
     input: (dir: number) => {
       runOnUI((d: number) => {

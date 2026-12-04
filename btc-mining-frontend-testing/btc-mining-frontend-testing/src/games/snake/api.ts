@@ -35,6 +35,11 @@ export type EndResult = {
   isBest: boolean;
   reason: string | null;
   unlocked: string[];
+  /** Points the score asked for before caps. */
+  asked: number;
+  streakBonus: { points: number; streakDays: number } | null;
+  /** The server had already settled this session (a retried /end). */
+  duplicate: boolean;
 };
 
 export type LbRow = { rank: number; name: string; score: number };
@@ -56,6 +61,8 @@ async function call<T = any>(method: 'GET' | 'POST', path: string, body?: object
     if (!res.ok || !data?.success) {
       const err: any = new Error(data?.message || `Request failed (${res.status})`);
       err.status = res.status;
+      // e.g. SESSION_EXPIRED (410), CONTINUE_USED (409), ALREADY_OWNED (409), INSUFFICIENT_POINTS (400)
+      err.code = data?.code || data?.error || null;
       throw err;
     }
     return data as T;
@@ -160,6 +167,11 @@ export const snakeApi = {
       isBest: !!d.isBest,
       reason: d.reason ? String(d.reason) : null,
       unlocked,
+      asked: Math.max(0, num(d.asked)),
+      streakBonus: d.streak_bonus && typeof d.streak_bonus === 'object'
+        ? { points: num(d.streak_bonus.points), streakDays: num(d.streak_bonus.streakDays ?? d.streak_bonus.streak_days) }
+        : null,
+      duplicate: !!d.duplicate,
     };
   },
   async continue(userId: string, sessionId: string) {

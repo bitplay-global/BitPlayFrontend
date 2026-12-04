@@ -121,9 +121,18 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
   useEffect(() => () => { live.current = false; }, []);
   useEffect(() => { if (visible) { setMsg(null); if (initialTab) setTab(initialTab); } }, [visible, initialTab]);
 
-  const fail = (e: any) => {
+  const fail = (e: any, item?: string) => {
     if (!live.current) return;
-    setMsg(e?.status === 400 || e?.status === 402 ? 'Not enough Play Points yet. Keep playing!' : 'Could not reach the server. Try again.');
+    if (e?.code === 'ALREADY_OWNED' || (e?.status === 409 && item)) {
+      // Already ours (e.g. bought on another device): reflect it locally.
+      if (item) {
+        onProfile(p => item.startsWith('maze_')
+          ? { ...p, unlockedMazes: Array.from(new Set([...p.unlockedMazes, item.slice(5)])) }
+          : { ...p, owned: Array.from(new Set([...p.owned, item])) });
+      }
+      return;
+    }
+    setMsg(e?.code === 'INSUFFICIENT_POINTS' || e?.status === 400 || e?.status === 402 ? 'Not enough Play Points yet. Keep playing!' : 'Could not reach the server. Try again.');
   };
 
   const buy = useCallback(async (item: string) => {
@@ -137,7 +146,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
         owned: d.owned ? Array.from(new Set([...p.owned, ...d.owned])) : item.startsWith('maze_') ? p.owned : [...p.owned, item],
         unlockedMazes: d.unlockedMazes ? Array.from(new Set(['box', ...d.unlockedMazes])) : item.startsWith('maze_') ? [...p.unlockedMazes, item.slice(5)] : p.unlockedMazes,
       }));
-    } catch (e) { fail(e); } finally { if (live.current) setBusy(null); }
+    } catch (e) { fail(e, item); } finally { if (live.current) setBusy(null); }
   }, [busy, userId, onProfile]);
 
   const equip = useCallback(async (kind: 'skin' | 'theme', id: string) => {
