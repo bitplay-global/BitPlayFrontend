@@ -1,6 +1,6 @@
 import { SERVER_BASE_URL, getMobileSecurityHeaders } from '../../config/api';
 import { setPlayPointsBalance } from '../../services/playPoints';
-import { ChaseConfig, DEFAULT_CONFIG, DEFAULT_SKIN, DEFAULT_THEME, FREE_ITEMS, MAZE_IDS, MazeId, ShopItem } from './config';
+import { ChaseConfig, DEFAULT_CONFIG, START_LIVES, DEFAULT_SKIN, DEFAULT_THEME, FREE_ITEMS, MAZE_IDS, MazeId, ShopItem } from './config';
 
 /**
  * Bit Chase backend (base `${SERVER_BASE_URL}/api/chase`). Points are the
@@ -51,6 +51,19 @@ export type EndBody = {
   score: number; bits: number; powers: number; bots: number; levelsCleared: number; level: number;
   durationMs: number; livesUsed: number; extraLife: boolean;
 };
+
+/**
+ * The /end body for a finished game. The server rejects `extraLife: true`
+ * unless /continue succeeded for the session, and checks
+ * livesUsed <= START_LIVES + (extraLife ? 1 : 0). An extra life the player
+ * earned but the server never confirmed is therefore reported as no extra
+ * life, with livesUsed capped at START_LIVES.
+ */
+export function endPayload(s: EndBody, continueConfirmed: boolean): EndBody {
+  const extra = !!s.extraLife && continueConfirmed;
+  const lives = Math.max(0, Math.round(s.livesUsed));
+  return { ...s, extraLife: extra, livesUsed: extra ? Math.min(lives, START_LIVES + 1) : Math.min(lives, START_LIVES) };
+}
 
 export type LbRow = { rank: number; name: string; score: number; level: number };
 export type LbMe = { rank: number | null; score: number; level: number } | null;

@@ -670,7 +670,12 @@ export function collide(g: Game, i: number) {
       g.ay[i] = g.ay[i] + dyOf(g.dir[i]);
     }
     g.p[i] = 0;
-    chooseDir(g, i);
+    if (g.ax[i] === EXIT_X && g.ay[i] === EXIT_Y) {
+      g.mode[i] = M_ENTER;
+      g.dir[i] = DOWN;
+    } else {
+      chooseDir(g, i);
+    }
     return EV_BOT;
   }
   g.state = ST_CAUGHT;

@@ -5,7 +5,7 @@ import {
 import {
   B_BIT, B_POWER, DOWN, K_DOOR, K_OPEN, K_PEN, LEFT, RIGHT, UP, dxOf, dyOf, makeGame, openAt, resetGame, wrapX, wrapsRow,
 } from '../src/games/chase/rules';
-import { normConfig, normProfile, seedFrom } from '../src/games/chase/api';
+import { endPayload, normConfig, normProfile, seedFrom } from '../src/games/chase/api';
 
 jest.mock('../src/config/api', () => ({ SERVER_BASE_URL: 'http://test', getMobileSecurityHeaders: () => ({}) }));
 
@@ -164,6 +164,16 @@ describe('Bit Chase API normalisers', () => {
     expect(p.owned).toEqual(expect.arrayContaining(['chase_skin_bitplay', 'chase_theme_bitplay', 'chase_theme_retro', 'chase_skin_gold']));
     expect(p.unlockedMazes).toEqual(expect.arrayContaining(['grid', 'circuit']));
     expect(p.equipped).toEqual({ skin: 'chase_skin_bitplay', theme: 'chase_theme_bitplay' });
+  });
+
+  it('endPayload only claims an extra life the server confirmed, and caps livesUsed', () => {
+    const base = { score: 900, bits: 80, powers: 1, bots: 2, levelsCleared: 0, level: 1, durationMs: 60000 };
+    expect(endPayload({ ...base, livesUsed: 4, extraLife: true }, true)).toEqual({ ...base, livesUsed: 4, extraLife: true });
+    // watched the video but /continue never confirmed
+    expect(endPayload({ ...base, livesUsed: 4, extraLife: true }, false)).toEqual({ ...base, livesUsed: 3, extraLife: false });
+    expect(endPayload({ ...base, livesUsed: 2, extraLife: false }, false)).toEqual({ ...base, livesUsed: 2, extraLife: false });
+    // a confirmed continue never sneaks in without an actual extra life
+    expect(endPayload({ ...base, livesUsed: 3, extraLife: false }, true).extraLife).toBe(false);
   });
 
   it('seedFrom turns any server seed into a 32-bit int', () => {

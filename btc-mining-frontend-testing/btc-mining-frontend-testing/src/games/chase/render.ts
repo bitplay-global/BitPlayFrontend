@@ -354,7 +354,7 @@ function drawBot(L: Look, g: Game, c: SkCanvas, res: Res, i: number) {
   const st = res.stroke;
   const k = L.cell;
   const m = g.mode[i];
-  let fx = posX(g, i);
+  const fx = posX(g, i);
   let fy = posY(g, i);
   if (m === M_PEN) fy += Math.sin(g.t / 220 + i * 1.7) * 0.18;
   let x = px(L, fx);

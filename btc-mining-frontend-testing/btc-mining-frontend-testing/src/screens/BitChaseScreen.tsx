@@ -16,10 +16,10 @@ import { createClaimQueue } from '../games/shared/claimQueue';
 import { useInterstitial } from '../games/shared/useInterstitial';
 import ChaseCanvas, { ChaseHandle } from '../games/chase/ChaseCanvas';
 import { ACCENT, BRAND_GRAD, DPad, HowToSheet, LeaderboardSheet, MazeThumb, ShopSheet } from '../games/chase/ChasePanels';
-import { ChaseProfile, EMPTY_PROFILE, EndResult, chaseApi } from '../games/chase/api';
+import { ChaseProfile, EMPTY_PROFILE, EndResult, chaseApi, endPayload } from '../games/chase/api';
 import {
   CHASE_REWARD_LABEL, COLS, ChaseConfig, DEFAULT_CONFIG, INTERSTITIAL_EVERY_GAMES, INTERSTITIAL_MIN_GAP_MS, MazeId, ROWS,
-  START_LIVES, isMazeUnlocked, previousMaze,
+  isMazeUnlocked, previousMaze,
 } from '../games/chase/config';
 import { ChaseSummary, EV_BOT, EV_CAUGHT, EV_CLEAR, EV_POWER } from '../games/chase/rules';
 import { Layout } from '../games/chase/render';
@@ -161,13 +161,7 @@ export default function BitChaseScreen() {
     queue.current(async () => {
       // the server rejects extraLife without a confirmed /continue: wait for it first
       if (pendingContinue) await pendingContinue.catch(() => undefined);
-      const confirmed = s.extraLife && continueConfirmed.current;
-      return chaseApi.end(userId, sid, {
-        score: s.score, bits: s.bits, powers: s.powers, bots: s.bots, levelsCleared: s.levelsCleared, level: s.level,
-        durationMs: s.durationMs, extraLife: confirmed,
-        // without a confirmed extra life the server allows at most START_LIVES
-        livesUsed: confirmed ? s.livesUsed : Math.min(s.livesUsed, START_LIVES),
-      });
+      return chaseApi.end(userId, sid, endPayload(s, continueConfirmed.current));
     })
       .then(r => {
         if (!mounted.current) return;
