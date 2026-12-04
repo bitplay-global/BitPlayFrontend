@@ -891,6 +891,17 @@ function drawProp(w: World, c: SkCanvas, res: Res, p: Prop, z: number) {
     // neon edge
     col(f, P.accent, 0.5);
     rect(w, c, f, fx1, top, fw, Math.max(1, 0.04 * w.M2PX * k));
+    // a BitPlay neon sign near the roof of every third building
+    if (p.seed % 3 === 0 && k > 0.12) {
+      const s = Math.min(fw, hh) * 0.2;
+      if (s > 3) {
+        c.save();
+        c.translate(fx1 + fw * 0.5, top + s * 1.6);
+        c.scale(s, s);
+        drawMark(w, c, res.path, f, 0.95, P.white, res.brand, P.white);
+        c.restore();
+      }
+    }
   }
 }
 
@@ -1536,6 +1547,12 @@ export function render(w: World, c: SkCanvas, res: Res, bbImage: SkImage | null)
   c.drawCircle(w.CX, w.HZ, w.W * 0.32, f);
   col(f, P.accent, 0.35);
   c.drawCircle(w.CX, w.HZ, w.W * 0.14, f);
+  // the BitPlay mark rising in the glow, behind the skyline
+  c.save();
+  c.translate(w.CX, w.HZ - w.W * 0.07);
+  c.scale(w.W * 0.075, w.W * 0.075);
+  drawMark(w, c, res.path, f, 0.55, P.white, res.brand, P.white);
+  c.restore();
   // skyline silhouette
   col(f, P.prop, 1);
   for (let i = 0; i < 14; i++) {

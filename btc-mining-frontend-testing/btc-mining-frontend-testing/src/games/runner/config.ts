@@ -36,7 +36,7 @@ export type ObstacleKind = 'hurdle' | 'gate' | 'crate' | 'laser' | 'sweeper';
 export const STAGES: StageDef[] = [
   { stage: 1, name: 'Dawn Boulevard', durationSec: 60, speed: [12, 14], gap: [1.35, 1.15], kinds: ['hurdle', 'crate'], doubleRow: 0.08, fullRow: 0, corridor: 0, mover: 0 },
   { stage: 2, name: 'Neon Nights', durationSec: 60, speed: [14, 16.5], gap: [1.15, 1.0], kinds: ['hurdle', 'crate', 'gate'], doubleRow: 0.25, fullRow: 0.06, corridor: 0, mover: 0 },
-  { stage: 3, name: 'Dune Grid', durationSec: 60, speed: [16.5, 19], gap: [1.0, 0.9], kinds: ['hurdle', 'crate', 'gate'], doubleRow: 0.35, fullRow: 0.1, corridor: 0, mover: 0 },
+  { stage: 3, name: 'Circuit Grid', durationSec: 60, speed: [16.5, 19], gap: [1.0, 0.9], kinds: ['hurdle', 'crate', 'gate'], doubleRow: 0.35, fullRow: 0.1, corridor: 0, mover: 0 },
   { stage: 4, name: 'Frost Line', durationSec: 60, speed: [18.5, 21], gap: [0.95, 0.85], kinds: ['hurdle', 'crate', 'gate', 'laser'], doubleRow: 0.4, fullRow: 0.12, corridor: 0.12, mover: 0 },
   { stage: 5, name: 'Magma Run', durationSec: 60, speed: [21, 23.5], gap: [0.88, 0.78], kinds: ['hurdle', 'crate', 'gate', 'laser', 'sweeper'], doubleRow: 0.45, fullRow: 0.14, corridor: 0.12, mover: 0.14 },
   { stage: 6, name: 'The Core', durationSec: 75, speed: [24, 27], gap: [0.8, 0.7], kinds: ['hurdle', 'crate', 'gate', 'laser', 'sweeper'], doubleRow: 0.5, fullRow: 0.16, corridor: 0.15, mover: 0.2 },
@@ -56,14 +56,24 @@ export type Theme = {
   stars: boolean;
 };
 
-/** One environment per stage; the final stage gets its own gold "core" look. */
+/**
+ * One environment per stage, all in the BitPlay palette (navy/indigo with the
+ * cyan #22D3EE -> purple #A78BFA brand gradient): each stage leans on a
+ * different part of it so the six still feel distinct.
+ */
 export const THEMES: Theme[] = [
-  { skyTop: '#1E3A8A', skyBottom: '#FB923C', road: '#1F2633', roadEdge: '#FBBF24', lane: '#FDE68A', accent: '#FBBF24', prop: '#27304A', propLit: '#FCD34D', crate: '#C2410C', crateTop: '#EA580C', stars: false },
-  { skyTop: '#05071A', skyBottom: '#4C1D95', road: '#0E1324', roadEdge: '#22D3EE', lane: '#22D3EE', accent: '#F472B6', prop: '#1A1440', propLit: '#F472B6', crate: '#6D28D9', crateTop: '#8B5CF6', stars: true },
-  { skyTop: '#9A3412', skyBottom: '#FCD34D', road: '#3B2A1E', roadEdge: '#F59E0B', lane: '#FDBA74', accent: '#F59E0B', prop: '#7C4A21', propLit: '#FDE68A', crate: '#92400E', crateTop: '#B45309', stars: false },
-  { skyTop: '#0C4A6E', skyBottom: '#BAE6FD', road: '#1E2B3C', roadEdge: '#E0F2FE', lane: '#BAE6FD', accent: '#38BDF8', prop: '#33506B', propLit: '#E0F2FE', crate: '#0369A1', crateTop: '#0EA5E9', stars: false },
-  { skyTop: '#1C0606', skyBottom: '#B91C1C', road: '#1C1514', roadEdge: '#F97316', lane: '#FB923C', accent: '#F97316', prop: '#3A1210', propLit: '#FB923C', crate: '#7F1D1D', crateTop: '#B91C1C', stars: false },
-  { skyTop: '#000000', skyBottom: '#312E81', road: '#0B0B18', roadEdge: '#FACC15', lane: '#FACC15', accent: '#FACC15', prop: '#17153A', propLit: '#FACC15', crate: '#3F3A8C', crateTop: '#6366F1', stars: true },
+  // 1 Dawn Boulevard: violet dawn, cyan neon
+  { skyTop: '#0B1033', skyBottom: '#6D5BD0', road: '#161A33', roadEdge: '#22D3EE', lane: '#A5F3FC', accent: '#22D3EE', prop: '#1B1F4A', propLit: '#67E8F9', crate: '#7C3AED', crateTop: '#A78BFA', stars: false },
+  // 2 Neon Nights: deep night, purple-led
+  { skyTop: '#05071A', skyBottom: '#4C1D95', road: '#0E1324', roadEdge: '#22D3EE', lane: '#22D3EE', accent: '#A78BFA', prop: '#1A1440', propLit: '#C4B5FD', crate: '#5B21B6', crateTop: '#8B5CF6', stars: true },
+  // 3 Circuit Grid: indigo sky over a bright cyan horizon
+  { skyTop: '#1E1B4B', skyBottom: '#0891B2', road: '#1A1836', roadEdge: '#A78BFA', lane: '#C4B5FD', accent: '#67E8F9', prop: '#2E2A6B', propLit: '#A5F3FC', crate: '#4338CA', crateTop: '#818CF8', stars: false },
+  // 4 Frost Line: icy cyan
+  { skyTop: '#0C2A4A', skyBottom: '#67E8F9', road: '#13223A', roadEdge: '#E0F2FE', lane: '#BAE6FD', accent: '#22D3EE', prop: '#1F3A5F', propLit: '#E0F2FE', crate: '#0E7490', crateTop: '#22D3EE', stars: false },
+  // 5 Magma Run: hot magenta-violet
+  { skyTop: '#1A0B2E', skyBottom: '#A21CAF', road: '#150F24', roadEdge: '#E879F9', lane: '#F0ABFC', accent: '#D946EF', prop: '#2A1240', propLit: '#F0ABFC', crate: '#86198F', crateTop: '#C026D3', stars: false },
+  // 6 The Core: black-to-indigo, full brand gradient
+  { skyTop: '#000000', skyBottom: '#312E81', road: '#0B0B18', roadEdge: '#22D3EE', lane: '#A78BFA', accent: '#A78BFA', prop: '#17153A', propLit: '#22D3EE', crate: '#3F3A8C', crateTop: '#6366F1', stars: true },
 ];
 
 /** Runner outfits: skin, hair, jacket (top + shade), shorts, shoes, accent stripes. */
