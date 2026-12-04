@@ -570,7 +570,7 @@ export default function TradingScreen() {
           <View style={styles.bannerTop}>
             <BannerAdWithGamFallback
               primaryUnitId={ads.homeBannerId ?? DEFAULT_ADMOB_BANNER_ID}
-              size={BannerAdSize.ADAPTIVE_BANNER}
+              size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
             />
           </View>
         )}
@@ -817,7 +817,7 @@ export default function TradingScreen() {
             ) : (
               <BannerAdWithGamFallback
                 primaryUnitId={ads.homeBannerId ?? DEFAULT_ADMOB_BANNER_ID}
-                size={BannerAdSize.ADAPTIVE_BANNER}
+                size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
                 onAllFailed={() => setBannerError(true)}
               />
             )}

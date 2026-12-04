@@ -2729,7 +2729,7 @@ const Page: React.FC = () => {
           ) : (
             <BannerAdWithGamFallback
               primaryUnitId={ads.homeBannerId ?? DEFAULT_ADMOB_BANNER_ID}
-              size={BannerAdSize.ADAPTIVE_BANNER}
+              size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
               onAdFailedToLoad={(error) => {
                 console.warn('[HomeScreen] Banner ad failed to load:', error);
               }}

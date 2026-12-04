@@ -48,7 +48,7 @@
     "react-native-fs": "^2.20.0",
     "react-native-gesture-handler": "^2.18.1",
     "react-native-get-random-values": "^1.11.0",
-    "react-native-google-mobile-ads": "^15.4.0",
+    "react-native-google-mobile-ads": "16.3.4",
     "react-native-image-picker": "^7.2.3",
     "react-native-linear-gradient": "^2.8.3",
     "react-native-mmkv": "3.3.3",

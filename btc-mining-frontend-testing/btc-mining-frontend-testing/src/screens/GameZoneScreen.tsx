@@ -249,7 +249,7 @@ export default function GameZoneScreen() {
         {/* Banner Ad below header, outside ScrollView for reliable rendering */}
         {BANNER_ADS_ENABLED && (
           <View style={styles.bannerTop}>
-            <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ADAPTIVE_BANNER} />
+            <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER} />
           </View>
         )}
 
@@ -438,7 +438,7 @@ export default function GameZoneScreen() {
             own measured height via onLayout. */}
         {BANNER_ADS_ENABLED && (
           <View style={styles.bottomBannerWrap} onLayout={onBottomBarLayout}>
-            <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ADAPTIVE_BANNER} />
+            <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER} />
           </View>
         )}
       </SafeAreaView>

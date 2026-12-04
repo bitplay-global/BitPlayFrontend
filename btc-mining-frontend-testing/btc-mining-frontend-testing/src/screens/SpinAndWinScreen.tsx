@@ -838,7 +838,7 @@ const SpinAndWinScreen: React.FC = () => {
               ) : (
                 <BannerAdWithGamFallback
                   primaryUnitId={ads.homeBannerId ?? DEFAULT_ADMOB_BANNER_ID}
-                  size={BannerAdSize.ADAPTIVE_BANNER}
+                  size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
                   onAllFailed={() => setBannerAdError(true)}
                 />
               )}

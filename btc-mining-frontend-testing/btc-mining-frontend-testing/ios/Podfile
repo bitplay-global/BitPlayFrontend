@@ -19,9 +19,10 @@ target 'BitPlayPro' do
   )
 
   # InMobi mediation adapter (AdMob mediation — bidding, SDK-based).
-  # 10.8.8.0 was built and tested against Google Mobile Ads SDK 12.11.0,
-  # which is exactly our pinned version (react-native-google-mobile-ads).
-  pod 'GoogleMobileAdsMediationInMobi', '10.8.8.0'
+  # 11.2.0.0 requires Google Mobile Ads SDK ~> 13.0; react-native-google-
+  # mobile-ads 16.3.4 pins 13.1.0 (11.2.0.1+ need ~> 13.3). Same InMobi SDK
+  # (11.2.0) as the Android adapter.
+  pod 'GoogleMobileAdsMediationInMobi', '11.2.0.0'
 
   post_install do |installer|
     react_native_post_install(installer)
