@@ -16,7 +16,7 @@ import { EMPTY_PROFILE, RunnerProfile, createClaimQueue, runnerApi } from '../ga
 import {
   DEFAULT_CONFIG, FALLBACK_BILLBOARD, INTERSTITIAL_AFTER_STAGES, INTERSTITIAL_MIN_GAP_MS, MAX_REVIVES, POWERUP_INFO, RunnerConfig, STAGES, STAGE_COUNT,
 } from '../games/runner/config';
-import { useInterstitial } from '../games/runner/useInterstitial';
+import { useInterstitial } from '../games/shared/useInterstitial';
 
 /** Shown in Game Zone. Rewards are Play Points (shared with every game), never GH/s. */
 export const RUNNER_REWARD_LABEL = 'Earn Play Points';

@@ -5,12 +5,14 @@ import { useAdConfig } from '../../providers/AdConfigProvider';
 import { isGoogleSampleAdUnit } from '../../services/googleAds';
 
 /**
- * Interstitial for Bit Runner stage breaks.
+ * Interstitial for game breaks (Bit Runner stage breaks, Bit Snake between
+ * games). Shared by every game that shows one.
  *
  * Policy shape (AdMob interstitial guidance):
- *  - shown only at a natural break, right after the player taps "Next stage"
+ *  - shown only at a natural break, right after the player's own tap
+ *    ("Next stage", "Play again", "Menu")
  *  - never during play, on app open/exit, or straight after a crash
- *  - skippable by the SDK; the stage reward never depends on it
+ *  - skippable by the SDK; no reward ever depends on it
  *  - app-side minimum gap on top of the AdMob frequency cap
  * If no ad is loaded at that moment, the game simply continues -- it never
  * waits for one.
