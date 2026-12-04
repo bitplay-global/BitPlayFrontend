@@ -710,13 +710,17 @@ function sub(w: World, dt: number): StepEvent {
   // first-time hints in stage 1: always about the NEAREST obstacle ahead
   // (pool order is arbitrary, so a farther one must not steal the hint)
   if (w.stage === 0) {
+    // Only the very nearest obstacle ahead may teach (taught or not), and never
+    // while a hint is still showing -- otherwise a crate further back could put
+    // "dodge" on screen with a jump barrier right in front of the runner.
     let hi = -1, hz = 34;
     for (let i = 0; i < N_OBS; i++) {
       const o = w.obs[i];
-      if (!o.on || o.taught) continue;
+      if (!o.on) continue;
       const z0 = o.pos - w.dist;
       if (z0 > 0 && z0 < hz) { hz = z0; hi = i; }
     }
+    if (hi >= 0 && (w.obs[hi].taught || w.hintT > 0)) hi = -1;
     if (hi >= 0) {
       const o = w.obs[hi];
       // the rest of the same row counts as taught, so it can't swap the hint next frame
