@@ -5,6 +5,7 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
+import BrandTitle from '../components/games/BrandTitle';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useAuth } from '../auth/AuthProvider';
 import { useAdConfig } from '../providers/AdConfigProvider';
@@ -342,7 +343,7 @@ export default function BitRunnerScreen() {
             <PointsPill points={profile.points} />
           </View>
           <View style={styles.titleWrap}>
-            <Text style={styles.title}>BIT RUNNER</Text>
+            <BrandTitle title="BIT RUNNER" />
             <Text style={styles.subtitle}>6 stages · dodge, jump, slide · beat the Core</Text>
           </View>
           <View style={{ flex: 1 }} />
@@ -372,7 +373,7 @@ export default function BitRunnerScreen() {
             })}
           </View>
           <TouchableOpacity style={styles.playBtn} onPress={startRun} disabled={loadingProfile} activeOpacity={0.85}>
-            <LinearGradient colors={['#22D3EE', '#6366F1']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.playGrad}>
+            <LinearGradient colors={['#22D3EE', '#8B5CF6']} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={styles.playGrad}>
               {loadingProfile ? <ActivityIndicator color="#fff" /> : <><Icon name="play" size={28} color="#fff" /><Text style={styles.playTxt}>RUN</Text></>}
             </LinearGradient>
           </TouchableOpacity>
@@ -530,7 +531,6 @@ const styles = StyleSheet.create({
   pauseBtn: { position: 'absolute', right: 12, width: 44, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
   titleWrap: { alignItems: 'center', marginTop: 18 },
-  title: { color: '#fff', fontSize: 44, fontWeight: '900', letterSpacing: 3, textShadowColor: 'rgba(34,211,238,0.8)', textShadowRadius: 18 },
   subtitle: { color: '#CBD5E1', fontSize: 14, marginTop: 4 },
   statsRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginBottom: 14 },
   stat: { flex: 1, backgroundColor: 'rgba(17,24,51,0.85)', borderRadius: 14, paddingVertical: 10, alignItems: 'center', borderWidth: 1, borderColor: C.line },

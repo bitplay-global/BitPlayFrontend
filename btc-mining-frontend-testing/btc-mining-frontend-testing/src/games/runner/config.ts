@@ -70,7 +70,7 @@ export const THEMES: Theme[] = [
 export type Skin = { skin: string; hair: string; top: string; topDark: string; bottom: string; shoe: string; sole: string; accent: string };
 
 export const SKINS: Record<string, Skin> = {
-  char_bit: { skin: '#C68A5E', hair: '#1F1611', top: '#0EA5E9', topDark: '#0369A1', bottom: '#1E293B', shoe: '#F8FAFC', sole: '#22D3EE', accent: '#F8FAFC' },
+  char_bit: { skin: '#C68A5E', hair: '#1F1611', top: '#22D3EE', topDark: '#7C3AED', bottom: '#1E1B4B', shoe: '#F8FAFC', sole: '#A78BFA', accent: '#F8FAFC' },
   char_nova: { skin: '#F1C7A0', hair: '#7C2D12', top: '#DB2777', topDark: '#9D174D', bottom: '#312E81', shoe: '#F9A8D4', sole: '#FFFFFF', accent: '#FDE68A' },
   char_volt: { skin: '#8D5524', hair: '#0B0B0B', top: '#18181B', topDark: '#09090B', bottom: '#27272A', shoe: '#FACC15', sole: '#18181B', accent: '#FACC15' },
   char_aurum: { skin: '#E0AC69', hair: '#3F2A14', top: '#D97706', topDark: '#92400E', bottom: '#FEF3C7', shoe: '#FFFFFF', sole: '#F59E0B', accent: '#FEF3C7' },

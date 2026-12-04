@@ -1,6 +1,6 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { Platform, StyleSheet, View, GestureResponderEvent } from 'react-native';
-import { Canvas, Picture, Skia, SkImage, SkPicture, matchFont, PaintStyle, StrokeCap, useImage } from '@shopify/react-native-skia';
+import { Canvas, Picture, Skia, SkImage, SkPicture, matchFont, PaintStyle, StrokeCap, TileMode, useImage } from '@shopify/react-native-skia';
 import { runOnJS, runOnUI, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import {
   World, Res, RunOpts, makeWorld, startRun, beginStage, step, render, input, revive, setSkin, resetIdle,
@@ -49,6 +49,10 @@ function makeRes(): Res {
     fill, stroke, glow, text,
     path: Skia.Path.Make(), path2: Skia.Path.Make(),
     fontS: font(13), fontM: font(17), fontL: font(26), fontXL: font(72),
+    brand: Skia.Shader.MakeLinearGradient(
+      { x: -1, y: 1 }, { x: 1, y: -1 },
+      [Skia.Color('#22D3EE'), Skia.Color('#A78BFA')], null, TileMode.Clamp,
+    ),
   };
 }
 

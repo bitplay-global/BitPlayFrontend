@@ -219,8 +219,8 @@ export function HowToSheet({ visible, onClose }: { visible: boolean; onClose: ()
 
 const s = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 18, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: 'rgba(250,204,21,0.35)' },
-  chip: { width: 18, height: 18, borderRadius: 9, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center', marginRight: 6 },
-  chipIn: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#B45309' },
+  chip: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#22D3EE', borderWidth: 2, borderColor: '#A78BFA', alignItems: 'center', justifyContent: 'center', marginRight: 6 },
+  chipIn: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#F8FAFC' },
   pillTxt: { color: C.text, fontWeight: '800', fontSize: 15 },
   pillUnit: { color: C.dim, fontWeight: '700', fontSize: 11, marginLeft: 4 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },

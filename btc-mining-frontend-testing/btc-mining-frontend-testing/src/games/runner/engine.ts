@@ -10,7 +10,7 @@
  * the previous one is disposed explicitly), so memory stays flat no matter
  * how many stages are played.
  */
-import { Skia, SkCanvas, SkFont, SkImage, SkPaint, SkPath, TileMode, ClipOp } from '@shopify/react-native-skia';
+import { Skia, SkCanvas, SkFont, SkImage, SkPaint, SkPath, SkShader, TileMode, ClipOp } from '@shopify/react-native-skia';
 import { STAGES, THEMES, SKINS, TRAILS, HEADSTART_SEC, MAGNET_SEC } from './config';
 
 // ---------------------------------------------------------------- constants
@@ -95,6 +95,8 @@ export type Res = {
   fill: SkPaint; stroke: SkPaint; glow: SkPaint; text: SkPaint;
   path: SkPath; path2: SkPath;
   fontS: SkFont; fontM: SkFont; fontL: SkFont; fontXL: SkFont;
+  /** BitPlay cyan -> purple, bottom-left to top-right over the unit square [-1, 1]. Created once. */
+  brand: SkShader;
 };
 
 // ---------------------------------------------------------------- helpers
@@ -174,6 +176,63 @@ function col(p: SkPaint, c: any, a: number) {
   p.setAlphaf(a);
 }
 
+// ---------------------------------------------------------------- BitPlay mark
+// The logo is drawn in a unit space [-1, 1] (caller translates + scales), so a
+// single gradient shader created once in Res lines up with every instance.
+
+/**
+ * The serif-ish "B" of the BitPlay mark. `ox` shifts it horizontally (the logo
+ * B sits on the triangle's left edge; a coin centres it). Outer shape in
+ * `bCol`, counters (holes) in `holeCol` or `holeSh` so they show what is behind.
+ */
+function markB(scr: any, c: SkCanvas, f: SkPaint, ox: number, a: number, bCol: any, holeCol: any, holeSh: SkShader | null) {
+  'worklet';
+  col(f, bCol, a);
+  rrect(scr, c, f, ox - 0.97, -0.74, 0.58, 0.8, 0.26);
+  rrect(scr, c, f, ox - 0.97, -0.06, 0.9, 0.82, 0.36);
+  rect(scr, c, f, ox - 0.97, -0.74, 0.3, 1.5);
+  col(f, holeCol, a);
+  if (holeSh) f.setShader(holeSh);
+  rrect(scr, c, f, ox - 0.67, -0.58, 0.14, 0.46, 0.07);
+  rrect(scr, c, f, ox - 0.67, 0.08, 0.42, 0.52, 0.2);
+  if (holeSh) f.setShader(null);
+}
+
+/** Rounded play-triangle + B (the BitPlay logo) in unit space. */
+function drawMark(scr: any, c: SkCanvas, path: SkPath, f: SkPaint, a: number, triCol: any, triSh: SkShader | null, bCol: any) {
+  'worklet';
+  // vertices: top-left, right tip, bottom-left; corners rounded with quads
+  const ax = -0.84, ay = -1, bx = 0.92, by = 0, cx = -0.84, cy = 1, t = 0.2;
+  path.reset();
+  path.moveTo(ax + (bx - ax) * t, ay + (by - ay) * t);
+  path.lineTo(bx + (ax - bx) * t, by + (ay - by) * t);
+  path.quadTo(bx, by, bx + (cx - bx) * t, by + (cy - by) * t);
+  path.lineTo(cx + (bx - cx) * t, cy + (by - cy) * t);
+  path.quadTo(cx, cy, cx, cy + (ay - cy) * t);
+  path.lineTo(ax, ay + (cy - ay) * t);
+  path.quadTo(ax, ay, ax + (bx - ax) * t, ay + (by - ay) * t);
+  path.close();
+  col(f, triCol, a);
+  if (triSh) f.setShader(triSh);
+  c.drawPath(path, f);
+  if (triSh) f.setShader(null);
+  markB(scr, c, f, 0, a, bCol, triCol, triSh);
+}
+
+/** Fills the rect with the BitPlay gradient (shader mapped onto it). */
+function brandRect(w: World, c: SkCanvas, res: Res, x: number, y: number, ww: number, hh: number, a: number) {
+  'worklet';
+  const f = res.fill;
+  c.save();
+  c.translate(x + ww / 2, y + hh / 2);
+  c.scale(ww / 2, hh / 2);
+  col(f, w.pal.white, a);
+  f.setShader(res.brand);
+  rect(w, c, f, -1, -1, 2, 2);
+  f.setShader(null);
+  c.restore();
+}
+
 function makePalette(i: number) {
   'worklet';
   const th = THEMES[i];
@@ -186,6 +245,8 @@ function makePalette(i: number) {
     green: Skia.Color('#4ADE80'), hurdle: Skia.Color('#F8FAFC'), stripe: Skia.Color('#F97316'), dark: Skia.Color('#0B1020'),
     box: Skia.Color('#A855F7'), boxTop: Skia.Color('#C084FC'), ribbon: Skia.Color('#FACC15'), shadow: Skia.Color('#000000'),
     shield: Skia.Color('#38BDF8'), stars: th.stars,
+    // BitPlay brand
+    brandC: Skia.Color('#22D3EE'), brandP: Skia.Color('#A78BFA'), brandDeep: Skia.Color('#4C1D95'), navy: Skia.Color('#0A0A1A'),
   };
 }
 
@@ -785,7 +846,7 @@ export function step(w: World, dtIn: number): StepEvent {
 function partColor(w: World, c: number) {
   'worklet';
   const P = w.pal;
-  if (c === 0) return P.gold;
+  if (c === 0) return P.brandC;
   if (c === 1) return P.red;
   if (c === 2) return P.accent;
   if (c === 3) return P.shield;
@@ -866,17 +927,35 @@ function drawBillboard(w: World, c: SkCanvas, res: Res, b: BB, z: number, img: S
     c.clipRect(R, ClipOp.Intersect, true);
     c.drawImageRect(img, { x: (iw - sw) / 2, y: (ih - sh) / 2, width: sw, height: sh }, { x: x1, y: yTop, width: x2 - x1, height: yBot - yTop }, f);
     c.restore();
-  } else if (k > 0.12) {
-    // house panel (or brand name while the image loads)
-    const label = w.hasBillboard && w.brand ? w.brand : 'BIT RUNNER';
+  } else if (k > 0.12 && w.hasBillboard && w.brand) {
+    // brand name while the sponsor image loads
     const sc = (x2 - x1) / 180;
     c.save();
     c.translate((x1 + x2) / 2, (yTop + yBot) / 2);
     c.scale(sc, sc);
     col(f, P.accent, 1);
-    const tw = res.fontL.measureText(label).width;
-    c.drawText(label, -tw / 2, 10, f, res.fontL);
+    const tw = res.fontL.measureText(w.brand).width;
+    c.drawText(w.brand, -tw / 2, 10, f, res.fontL);
     c.restore();
+  } else if (k > 0.12) {
+    // house panel: BitPlay logo + wordmark on navy, gradient underline
+    col(f, P.navy, 1);
+    rect(w, c, f, x1, yTop, x2 - x1, yBot - yTop);
+    const sc = (x2 - x1) / 180;
+    c.save();
+    c.translate((x1 + x2) / 2, (yTop + yBot) / 2);
+    c.scale(sc, sc);
+    const tw = res.fontL.measureText('BitPlay').width;
+    const total = 44 + 12 + tw;
+    c.save();
+    c.translate(-total / 2 + 22, -4);
+    c.scale(22, 22);
+    drawMark(w, c, res.path, f, 1, P.white, res.brand, P.white);
+    c.restore();
+    col(f, P.white, 1);
+    c.drawText('BitPlay', -total / 2 + 56, 5, f, res.fontL);
+    c.restore();
+    brandRect(w, c, res, x1 + (x2 - x1) * 0.12, yBot - (yBot - yTop) * 0.16, (x2 - x1) * 0.76, Math.max(1, (yBot - yTop) * 0.035), 0.9);
   }
   // "Ad" tag -- in-game ads must be identifiable (Google Play Ads policy)
   if (w.hasBillboard && k > 0.1) {
@@ -988,6 +1067,7 @@ function drawObs(w: World, c: SkCanvas, res: Res, o: Obs, z: number) {
 
 function drawCoin(w: World, c: SkCanvas, res: Res, o: Coin, z: number) {
   'worklet';
+  // BitPlay coin: cyan -> purple disc with a white B, spinning on its axis
   const f = res.fill;
   const P = w.pal;
   const k = kz(w, z);
@@ -995,14 +1075,25 @@ function drawCoin(w: World, c: SkCanvas, res: Res, o: Coin, z: number) {
   const cy = sy(w, o.y + Math.sin(w.t * 4 + o.pos) * 0.06, z);
   const r = 0.2 * w.M2PX * k;
   const spin = Math.abs(Math.cos(w.t * 5 + o.pos * 0.7));
-  col(f, P.gold, 0.22);
+  col(f, P.brandC, 0.22);
   c.drawCircle(cx, cy, r * 1.7, f);
-  col(f, P.goldDark, 1);
-  oval(w, c, f, cx, cy, r * Math.max(0.18, spin), r);
-  col(f, P.gold, 1);
-  oval(w, c, f, cx, cy, r * Math.max(0.12, spin) * 0.8, r * 0.8);
-  col(f, P.white, 0.8);
-  oval(w, c, f, cx - r * 0.2 * spin, cy - r * 0.3, r * 0.15 * spin, r * 0.25);
+  c.save();
+  c.translate(cx, cy);
+  c.scale(r * Math.max(0.18, spin), r);
+  col(f, P.brandDeep, 1);
+  c.drawCircle(0, 0, 1, f);
+  col(f, P.white, 1);
+  f.setShader(res.brand);
+  c.drawCircle(0, 0, 0.8, f);
+  f.setShader(null);
+  if (spin > 0.4 && r > 3.5) {
+    c.scale(0.68, 0.68);
+    markB(w, c, f, 0.52, 1, P.white, P.white, res.brand);
+  } else {
+    col(f, P.white, 0.8);
+    oval(w, c, f, -0.2, -0.3, 0.15, 0.25);
+  }
+  c.restore();
 }
 
 function drawBox(w: World, c: SkCanvas, res: Res, b: Box, z: number) {
@@ -1030,22 +1121,52 @@ function drawBox(w: World, c: SkCanvas, res: Res, b: Box, z: number) {
 
 function drawArch(w: World, c: SkCanvas, res: Res, z: number) {
   'worklet';
+  // BitPlay finish gate: gradient posts, navy banner with the logo + wordmark,
+  // checkered flags at both ends
   const f = res.fill;
   const P = w.pal;
   const k = kz(w, z);
   const z0 = Math.max(z, -CAM_D + 1);
   const pw = 0.18 * w.M2PX * k;
-  col(f, P.accent, 1);
-  rect(w, c, f, sx(w, -1.8, z0) - pw / 2, sy(w, 3.2, z0), pw, sy(w, 0, z0) - sy(w, 3.2, z0));
-  rect(w, c, f, sx(w, 1.8, z0) - pw / 2, sy(w, 3.2, z0), pw, sy(w, 0, z0) - sy(w, 3.2, z0));
-  // checkered banner
-  const X1 = sx(w, -1.8, z0), X2 = sx(w, 1.8, z0), Y1 = sy(w, 3.2, z0), Y2 = sy(w, 2.6, z0);
-  const n = 12;
-  for (let i = 0; i < n; i++) {
-    for (let r = 0; r < 2; r++) {
-      col(f, (i + r) % 2 === 0 ? P.white : P.dark, 1);
-      rect(w, c, f, X1 + (X2 - X1) * (i / n), Y1 + (Y2 - Y1) * (r / 2), (X2 - X1) / n + 0.5, (Y2 - Y1) / 2 + 0.5);
+  const yTop = sy(w, 3.3, z0), yGnd = sy(w, 0, z0);
+  brandRect(w, c, res, sx(w, -1.8, z0) - pw / 2, yTop, pw, yGnd - yTop, 1);
+  brandRect(w, c, res, sx(w, 1.8, z0) - pw / 2, yTop, pw, yGnd - yTop, 1);
+  const X1 = sx(w, -1.8, z0), X2 = sx(w, 1.8, z0), Y1 = sy(w, 3.3, z0), Y2 = sy(w, 2.55, z0);
+  const bw = X2 - X1, bh = Y2 - Y1;
+  col(f, P.navy, 1);
+  rect(w, c, f, X1, Y1, bw, bh);
+  // checkered ends
+  const cw = bw * 0.16, n = 3;
+  for (let e = 0; e < 2; e++) {
+    const ex = e === 0 ? X1 : X2 - cw;
+    for (let i = 0; i < n; i++) {
+      for (let r = 0; r < 3; r++) {
+        col(f, (i + r) % 2 === 0 ? P.white : P.dark, 1);
+        rect(w, c, f, ex + cw * (i / n), Y1 + bh * (r / 3), cw / n + 0.5, bh / 3 + 0.5);
+      }
     }
+  }
+  // gradient trims
+  const tr = Math.max(1, bh * 0.08);
+  brandRect(w, c, res, X1, Y1 - tr, bw, tr, 1);
+  brandRect(w, c, res, X1, Y2, bw, tr, 1);
+  // logo + BITPLAY
+  if (bh > 8) {
+    const sc = bh / 40;
+    const label = 'BITPLAY';
+    const tw = res.fontM.measureText(label).width;
+    const total = 22 + 8 + tw;
+    c.save();
+    c.translate((X1 + X2) / 2, (Y1 + Y2) / 2);
+    c.scale(sc, sc);
+    c.save();
+    c.translate(-total / 2 + 11, 0);
+    c.scale(11, 11);
+    drawMark(w, c, res.path, f, 1, P.white, res.brand, P.white);
+    c.restore();
+    col(f, P.white, 1);
+    c.drawText(label, -total / 2 + 30, 6, f, res.fontM);
+    c.restore();
   }
   // ground line
   col(f, P.white, 0.85);
@@ -1091,6 +1212,11 @@ export function drawFigure(c: SkCanvas, f: SkPaint, st: SkPaint, path: SkPath, S
     col(f, S.accent, a);
     rect(scr, c, f, -0.1 * m, shY + 0.06 * m, 0.025 * m, hipY - shY - 0.06 * m);
     rect(scr, c, f, 0.075 * m, shY + 0.06 * m, 0.025 * m, hipY - shY - 0.06 * m);
+    c.save();
+    c.translate(0, shY + 0.19 * m);
+    c.scale(0.058 * m, 0.058 * m);
+    drawMark(scr, c, path, f, a, S.accent, null, S.top);
+    c.restore();
     col(f, S.skin, a);
     rect(scr, c, f, -0.045 * m, shY - 0.09 * m, 0.09 * m, 0.09 * m);
     col(f, S.hair, a);
@@ -1178,6 +1304,12 @@ export function drawFigure(c: SkCanvas, f: SkPaint, st: SkPaint, path: SkPath, S
   quad(c, path, f, 0.09 * m, shY - 0.02 * m, 0.12 * m, shY - 0.02 * m, 0.11 * m, hipY + 0.02 * m, 0.08 * m, hipY + 0.02 * m);
   col(f, S.topDark, a);
   rect(scr, c, f, -0.17 * m, hipY - 0.03 * m, 0.34 * m, 0.05 * m);
+  // BitPlay mark on the back of the jacket (B cut out of the play triangle)
+  c.save();
+  c.translate(0, shY + 0.17 * m);
+  c.scale(0.065 * m, 0.065 * m);
+  drawMark(scr, c, path, f, a, S.accent, null, S.top);
+  c.restore();
 
   armAt(-1, true);
   armAt(1, true);
@@ -1287,10 +1419,18 @@ function drawHud(w: World, c: SkCanvas, res: Res) {
   const W = w.W;
   // chips
   pill(w, c, res, 12, top, 92, 34);
-  col(f, P.gold, 1);
-  c.drawCircle(31, top + 17, 9, f);
-  col(f, P.goldDark, 1);
-  c.drawCircle(31, top + 17, 5, f);
+  c.save();
+  c.translate(31, top + 17);
+  c.scale(10, 10);
+  col(f, P.brandDeep, 1);
+  c.drawCircle(0, 0, 1, f);
+  col(f, P.white, 1);
+  f.setShader(res.brand);
+  c.drawCircle(0, 0, 0.84, f);
+  f.setShader(null);
+  c.scale(0.68, 0.68);
+  markB(w, c, f, 0.52, 1, P.white, P.white, res.brand);
+  c.restore();
   col(f, P.white, 1);
   c.drawText(String(w.coins), 46, top + 23, f, res.fontM);
   // gift boxes
