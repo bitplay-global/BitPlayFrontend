@@ -459,8 +459,14 @@ export default function BitRunnerScreen() {
             {endInfo.isBest ? 'New best score!' : `Best ${endInfo.best.toLocaleString()}`}{endInfo.rank ? ` · #${endInfo.rank} today` : ''}
           </Text>
           <View style={styles.pointsBox}>
-            <Text style={styles.pointsBig}>+{runPoints}</Text>
-            <Text style={styles.pointsLbl}>Play Points this run</Text>
+            {offline.current ? (
+              <Text style={styles.ovFine}>Offline — Play Points not saved</Text>
+            ) : (
+              <>
+                <Text style={styles.pointsBig}>+{runPoints}</Text>
+                <Text style={styles.pointsLbl}>Play Points this run</Text>
+              </>
+            )}
           </View>
           <BigBtn label="Run again" icon="replay" onPress={() => { setP('menu'); setTimeout(startRun, 0); }} primary />
           <BigBtn label="Menu" icon="home-outline" onPress={backToMenu} />
