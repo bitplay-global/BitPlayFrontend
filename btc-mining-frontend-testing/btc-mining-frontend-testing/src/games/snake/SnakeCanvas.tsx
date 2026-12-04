@@ -222,6 +222,8 @@ const SnakeCanvas = forwardRef<SnakeHandle, Props>(function SnakeCanvas(props, r
         if (g) enqueue(g, d);
       })(dir);
     },
+    // paint and res are stable for the component's life
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [frame, game, look]);
 
   // Swipe: fires as soon as the finger has travelled far enough (not on

@@ -205,7 +205,6 @@ export default function BitSnakeScreen() {
       // No continue on offer: the game is final, bank it straight away.
       if (!canContinue(s)) { setEnded(true); sendEnd(s); } else setEnded(false);
     }, forfeited.current ? 0 : DEATH_PAUSE_MS);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sendEnd, setP]);
 
   // ------------------------------------------------------------ ads

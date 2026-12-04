@@ -121,7 +121,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
   useEffect(() => () => { live.current = false; }, []);
   useEffect(() => { if (visible) { setMsg(null); if (initialTab) setTab(initialTab); } }, [visible, initialTab]);
 
-  const fail = (e: any, item?: string) => {
+  const fail = useCallback((e: any, item?: string) => {
     if (!live.current) return;
     if (e?.code === 'ALREADY_OWNED' || (e?.status === 409 && item)) {
       // Already ours (e.g. bought on another device): reflect it locally.
@@ -133,7 +133,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
       return;
     }
     setMsg(e?.code === 'INSUFFICIENT_POINTS' || e?.status === 400 || e?.status === 402 ? 'Not enough Play Points yet. Keep playing!' : 'Could not reach the server. Try again.');
-  };
+  }, [onProfile]);
 
   const buy = useCallback(async (item: string) => {
     if (busy || !userId) return;
@@ -147,7 +147,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
         unlockedMazes: d.unlockedMazes ? Array.from(new Set(['box', ...d.unlockedMazes])) : item.startsWith('maze_') ? [...p.unlockedMazes, item.slice(5)] : p.unlockedMazes,
       }));
     } catch (e) { fail(e, item); } finally { if (live.current) setBusy(null); }
-  }, [busy, userId, onProfile]);
+  }, [busy, userId, onProfile, fail]);
 
   const equip = useCallback(async (kind: 'skin' | 'theme', id: string) => {
     if (busy || !userId) return;
@@ -156,7 +156,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
       const d = await snakeApi.equip(userId, { [kind]: id });
       onProfile(p => ({ ...p, equipped: { ...p.equipped, [kind]: id, ...(d.equipped || {}) } }));
     } catch (e) { fail(e); } finally { if (live.current) setBusy(null); }
-  }, [busy, userId, onProfile]);
+  }, [busy, userId, onProfile, fail]);
 
   const renderItem = (item: ShopItem, kind: 'skin' | 'theme') => {
     const owned = item.price === 0 || profile.owned.includes(item.id);
