@@ -15,7 +15,7 @@ import { C, PointsPill } from '../games/runner/RunnerPanels';
 import { createClaimQueue } from '../games/shared/claimQueue';
 import { useInterstitial } from '../games/shared/useInterstitial';
 import SnakeCanvas, { SnakeHandle } from '../games/snake/SnakeCanvas';
-import { ACCENT, BRAND_GRAD, DPad, HowToSheet, LeaderboardSheet, MazeThumb, ShopSheet } from '../games/snake/SnakePanels';
+import { ACCENT, BRAND_GRAD, DPad, HowToSheet, LeaderboardSheet, MazeThumb, ShopSheet, ShopTab } from '../games/snake/SnakePanels';
 import { EMPTY_PROFILE, EndResult, SnakeProfile, snakeApi } from '../games/snake/api';
 import {
   COLS, DEFAULT_CONFIG, INTERSTITIAL_EVERY_GAMES, INTERSTITIAL_MIN_GAP_MS, MazeId, ModeId, ROWS, SNAKE_REWARD_LABEL,
@@ -80,7 +80,7 @@ export default function BitSnakeScreen() {
   vibrationRef.current = settings.vibration;
 
   const [sheet, setSheet] = useState<'shop' | 'board' | 'how' | null>(null);
-  const [shopTab, setShopTab] = useState<'skins' | 'themes' | 'mazes' | undefined>(undefined);
+  const [shopTab, setShopTab] = useState<ShopTab | undefined>(undefined);
 
   const mode = settings.mode;
   const maze = settings.maze;
@@ -123,7 +123,13 @@ export default function BitSnakeScreen() {
   const queue = useRef(createClaimQueue());
   const lastSummary = useRef<RoundSummary | null>(null);
   const endSent = useRef(false);
+  /** The free "watch ad" continue was used this game. */
   const continueUsed = useRef(false);
+  /** The free-continue upgrade was used this game. */
+  const freeUsed = useRef(false);
+  /** Continues bought with Play Points this game (server-charged). */
+  const boughtContinues = useRef(0);
+  const [buyingContinue, setBuyingContinue] = useState(false);
   const forfeited = useRef(false);
   const gamesFinished = useRef(0);
   const lastAdAt = useRef(0);
@@ -195,7 +201,11 @@ export default function BitSnakeScreen() {
   // ------------------------------------------------------------ canvas events
   const onEat = useCallback((bonus: boolean) => buzz(bonus ? 'bonus' : 'eat', vibrationRef.current), []);
 
-  const canContinue = (s: RoundSummary | null) => !!s && !s.won && !continueUsed.current && !forfeited.current;
+  const online = () => !!session.current && !offline.current && !!userId;
+  const canFree = () => profile.freeContinue && !freeUsed.current;
+  const canBuyContinue = () => online() && boughtContinues.current < config.maxBoughtContinues;
+  const canContinue = (s: RoundSummary | null) => !!s && !s.won && !forfeited.current
+    && (!continueUsed.current || canFree() || canBuyContinue());
 
   const onDeath = useCallback((s: RoundSummary) => {
     lastSummary.current = s;
@@ -210,7 +220,8 @@ export default function BitSnakeScreen() {
       // No continue on offer: the game is final, bank it straight away.
       if (!canContinue(s)) { setEnded(true); sendEnd(s); } else setEnded(false);
     }, forfeited.current ? 0 : DEATH_PAUSE_MS);
-  }, [sendEnd, setP]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendEnd, setP, profile.freeContinue, config.maxBoughtContinues, userId]);
 
   // ------------------------------------------------------------ ads
   const interstitial = useInterstitial(INTERSTITIAL_MIN_GAP_MS);
@@ -238,6 +249,45 @@ export default function BitSnakeScreen() {
     if (earned) doContinue();
   }, [doContinue]);
   const rewarded = useRewardedVideoAd(onAdReward, { primaryUnitId: ads.rewardedVideoId }, onAdClosed);
+
+  /** Free continue from the upgrade: given now, confirmed with the server in the background. */
+  const freeContinue = useCallback(() => {
+    if (!canFree() || phaseRef.current !== 'over') return;
+    freeUsed.current = true;
+    const sid = session.current;
+    if (sid && online()) snakeApi.continue(userId, sid, 'free').catch(() => undefined);
+    setP('playing');
+    canvas.current?.revive();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile.freeContinue, setP, userId]);
+
+  /** Continue paid with Play Points: the server charges first, then play resumes. */
+  const buyContinue = useCallback(async () => {
+    const sid = session.current;
+    if (buyingContinue || phaseRef.current !== 'over' || !sid || !canBuyContinue()) return;
+    if (profile.points < config.continuePrice) { setAdNote(`You need ${config.continuePrice} Play Points to continue.`); return; }
+    setBuyingContinue(true);
+    setAdNote(null);
+    try {
+      const r = await snakeApi.buyContinue(userId, sid);
+      if (!mounted.current || session.current !== sid || phaseRef.current !== 'over') return;
+      boughtContinues.current += 1;
+      if (r.balance != null) setProfile(p => ({ ...p, points: r.balance as number }));
+      setP('playing');
+      canvas.current?.revive();
+    } catch (e: any) {
+      if (!mounted.current) return;
+      setAdNote(
+        e?.code === 'INSUFFICIENT_POINTS' ? 'Not enough Play Points to continue.' :
+          e?.code === 'NO_CONTINUES_LEFT' ? `You can buy up to ${config.maxBoughtContinues} continues per game.` :
+            'Could not reach the server. Try again.',
+      );
+      if (e?.code === 'NO_CONTINUES_LEFT') boughtContinues.current = config.maxBoughtContinues;
+    } finally {
+      if (mounted.current) setBuyingContinue(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buyingContinue, config.continuePrice, config.maxBoughtContinues, profile.points, setP, userId]);
 
   const watchAdToContinue = useCallback(() => {
     if (!rewarded.loaded) {
@@ -276,6 +326,8 @@ export default function BitSnakeScreen() {
     offline.current = false;
     endSent.current = false;
     continueUsed.current = false;
+    freeUsed.current = false;
+    boughtContinues.current = 0;
     forfeited.current = false;
     lastSummary.current = null;
     queue.current = createClaimQueue();
@@ -504,9 +556,28 @@ export default function BitSnakeScreen() {
 
           {!ended ? (
             <>
-              <BigBtn label={adWaiting ? 'Loading video…' : 'Watch ad → Continue'} icon="play-circle-outline" onPress={watchAdToContinue} disabled={adWaiting} primary />
+              {canFree() && (
+                <BigBtn label="Free continue" icon="heart-pulse" onPress={freeContinue} disabled={adWaiting || buyingContinue} primary />
+              )}
+              {!continueUsed.current && (
+                <BigBtn label={adWaiting ? 'Loading video…' : 'Watch ad → Continue'} icon="play-circle-outline" onPress={watchAdToContinue} disabled={adWaiting || buyingContinue} primary={!canFree()} />
+              )}
+              {canBuyContinue() && (
+                <PointsBtn
+                  label={buyingContinue ? 'Continuing…' : 'Continue'}
+                  price={config.continuePrice}
+                  onPress={buyContinue}
+                  disabled={buyingContinue || adWaiting}
+                  short={profile.points < config.continuePrice}
+                  primary={continueUsed.current && !canFree()}
+                />
+              )}
               <BigBtn label="Finish" icon="flag-checkered" onPress={finish} />
-              <Text style={styles.ovFine}>{adNote || 'The video is optional. You keep your score and length, once per game.'}</Text>
+              <Text style={styles.ovFine}>
+                {adNote || (canBuyContinue()
+                  ? `Keep your score and length. You have ${profile.points.toLocaleString()} Play Points · ${config.maxBoughtContinues - boughtContinues.current} paid ${config.maxBoughtContinues - boughtContinues.current === 1 ? 'continue' : 'continues'} left this game.`
+                  : 'The video is optional. You keep your score and length, once per game.')}
+              </Text>
             </>
           ) : (
             <>
@@ -555,6 +626,28 @@ function Overlay({ children }: { children: React.ReactNode }) {
     <View style={styles.ovBack}>
       <View style={styles.ovCard}>{children}</View>
     </View>
+  );
+}
+
+/** Gold "spend Play Points" button: label on the left, price chip on the right. */
+function PointsBtn({ label, price, onPress, disabled, short, primary }: {
+  label: string; price: number; onPress: () => void; disabled?: boolean; short?: boolean; primary?: boolean;
+}) {
+  return (
+    <TouchableOpacity
+      style={[styles.bigBtn, primary && !short ? styles.ptsPrimary : styles.ptsBtn, (disabled || short) && { opacity: 0.6 }]}
+      onPress={onPress}
+      disabled={disabled}
+      activeOpacity={0.85}
+      accessibilityLabel={`${label} for ${price} Play Points`}
+    >
+      <Icon name="heart-plus" size={20} color={primary && !short ? '#0B1020' : C.gold} />
+      <Text style={[styles.bigTxt, primary && !short && { color: '#0B1020' }]} numberOfLines={1}>{label}</Text>
+      <View style={styles.ptsChip}>
+        <Icon name="star-four-points" size={12} color="#0B1020" />
+        <Text style={styles.ptsChipTxt}>{price.toLocaleString()}</Text>
+      </View>
+    </TouchableOpacity>
   );
 }
 
@@ -647,5 +740,9 @@ const styles = StyleSheet.create({
   pointsNote: { color: C.dim, fontSize: 12, marginTop: 4, textAlign: 'center' },
   bigBtn: { width: '100%', height: 52, borderRadius: 14, backgroundColor: C.cardHi, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14 },
   bigPrimary: { backgroundColor: ACCENT, borderColor: ACCENT },
+  ptsBtn: { borderColor: C.gold },
+  ptsPrimary: { backgroundColor: C.gold, borderColor: C.gold },
+  ptsChip: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.gold, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, marginLeft: 4 },
+  ptsChipTxt: { color: '#0B1020', fontWeight: '900', fontSize: 13 },
   bigTxt: { color: '#fff', fontSize: 16, fontWeight: '800', flexShrink: 1 },
 });

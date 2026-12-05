@@ -21,7 +21,7 @@ import {
   CONTINUE_READY_MS, DOOR_X, DOOR_Y, EXIT_X, EXIT_Y, HIT_DIST, LAG_AHEAD, MAZE_LAYOUTS, PEN_FACTOR, PEN_X0, PEN_X1,
   PEN_Y0, PEN_Y1, PLAYER_SPEED, PLAYER_SPEED_MAX, PLAYER_STARTS, READY_MS, RELEASE_MS, RESUME_READY_MS, RETURN_FACTOR,
   ROWS, SCATTER_MS, SCORE_BIT, SCORE_BOT, SCORE_LEVEL, SCORE_POWER, SPAM_RETARGET_MS, SPEED_GROWTH, START_LIVES,
-  TUNNEL_FACTOR, TURN_BUFFER_MS, VULN_MIN_MS, VULN_MS, VULN_STEP_MS, VULNERABLE_FACTOR,
+  MAX_START_LIVES, TUNNEL_FACTOR, TURN_BUFFER_MS, VULN_MIN_MS, VULN_MS, VULN_STEP_MS, VULNERABLE_FACTOR,
 } from './config';
 
 // ---------------------------------------------------------------- constants
@@ -117,7 +117,12 @@ export type Game = {
   // score and stats
   level: number; score: number; lives: number;
   bitsEaten: number; powers: number; bots: number; levelsCleared: number; livesLost: number;
+  /** 1 once the free "watch ad" extra life was used. */
   continued: number;
+  /** Extra lives paid for with Play Points this game. */
+  bought: number;
+  /** Lives this game started with (base + upgrades). */
+  startLives: number;
   seed: number;
 };
 
@@ -326,20 +331,25 @@ export function makeGame(): Game {
     t: 0, playMs: 0, lifeMs: 0, glowMs: 0, popMs: 0, popScore: 0, popX: 0, popY: 0,
     level: 1, score: 0, lives: START_LIVES,
     bitsEaten: 0, powers: 0, bots: 0, levelsCleared: 0, livesLost: 0, continued: 0,
+    bought: 0, startLives: START_LIVES,
     seed: 1,
   };
   return g;
 }
 
 /** Set up a fresh game on a maze (also used for the menu preview). */
-export function resetGame(g: Game, maze: string, seed: number) {
+export function resetGame(g: Game, maze: string, seed: number, lives?: number) {
   'worklet';
+  // (no default parameter: worklets don't capture constants used only in a default)
+  const startLives = lives == null ? START_LIVES : lives;
   loadMaze(g, maze);
   fillBits(g);
   g.seed = seed | 0;
   g.level = 1;
   g.score = 0;
-  g.lives = START_LIVES;
+  g.startLives = Math.max(1, Math.min(MAX_START_LIVES, Math.round(startLives) || START_LIVES));
+  g.lives = g.startLives;
+  g.bought = 0;
   g.bitsEaten = 0;
   g.powers = 0;
   g.bots = 0;
@@ -826,11 +836,17 @@ export function resumeGame(g: Game) {
   }
 }
 
-/** Extra life after the rewarded video: same level and bits, 1 life, Ready countdown. */
-export function reviveGame(g: Game) {
+/**
+ * Extra life: same level and bits, 1 life, Ready countdown. `paid` is a life
+ * bought with Play Points (the screen enforces the per-game limit); otherwise
+ * it is the free rewarded-video life, once per game.
+ */
+export function reviveGame(g: Game, paid?: boolean) {
   'worklet';
-  if (g.state !== ST_OVER || g.continued === 1) return false;
-  g.continued = 1;
+  if (g.state !== ST_OVER) return false;
+  if (paid) g.bought += 1;
+  else if (g.continued === 1) return false;
+  else g.continued = 1;
   g.lives = 1;
   resetActors(g);
   startReady(g, CONTINUE_READY_MS);
@@ -849,6 +865,8 @@ export function forfeitGame(g: Game) {
 export type ChaseSummary = {
   score: number; bits: number; powers: number; bots: number; levelsCleared: number; level: number;
   durationMs: number; livesUsed: number; extraLife: boolean;
+  /** Extra lives paid with Play Points, and the lives the game started with. */
+  livesBought: number; startLives: number;
 };
 
 export function summarize(g: Game): ChaseSummary {
@@ -863,5 +881,7 @@ export function summarize(g: Game): ChaseSummary {
     durationMs: Math.round(g.playMs),
     livesUsed: g.livesLost,
     extraLife: g.continued === 1,
+    livesBought: g.bought,
+    startLives: g.startLives,
   };
 }

@@ -56,6 +56,12 @@ export type SnakeConfig = {
   pointsPerFood: number;
   bestBonus: number;
   maxPointsPerGame: number;
+  /** Play Points for one continue after a crash. */
+  continuePrice: number;
+  /** Continues that can be bought per game. */
+  maxBoughtContinues: number;
+  /** Permanent upgrades (currently the free continue every game). */
+  upgrades: ShopItem[];
   modes: ModeId[];
   mazes: MazeDef[];
   skins: ShopItem[];
@@ -67,6 +73,9 @@ export const DEFAULT_CONFIG: SnakeConfig = {
   pointsPerFood: 2,
   bestBonus: 20,
   maxPointsPerGame: 150,
+  continuePrice: 100,
+  maxBoughtContinues: 2,
+  upgrades: [{ id: 'snake_free_continue', name: 'Free continue every game', price: 5000 }],
   modes: ['classic', 'maze', 'wrap'],
   mazes: [
     { id: 'box', name: 'Box', unlockScore: 0, price: 0 },
@@ -93,6 +102,8 @@ export const DEFAULT_SKIN = 'snake_skin_classic';
 export const DEFAULT_THEME = 'snake_theme_bitplay';
 /** Free items: always owned (mirrors the server's FREE_ITEMS). */
 export const FREE_ITEMS = [DEFAULT_SKIN, DEFAULT_THEME, 'snake_theme_lcd'];
+/** Permanent upgrade: one free continue (no video) in every game. */
+export const FREE_CONTINUE_UPGRADE = 'snake_free_continue';
 
 // ---------------------------------------------------------------- mazes
 /**

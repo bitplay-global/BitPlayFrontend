@@ -76,6 +76,7 @@ export type RootStackParamList = {
   BitRunner: undefined;
   BitSnake: undefined;
   BitChase: undefined;
+  PlayPointsShop: undefined;
   CrashCashOut: undefined;
   CryptoQuiz: undefined;
   ColorClash: undefined;

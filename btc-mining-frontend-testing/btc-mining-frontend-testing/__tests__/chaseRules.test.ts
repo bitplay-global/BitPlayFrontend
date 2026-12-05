@@ -505,3 +505,40 @@ describe('Bit Chase rules: lives, levels and the end', () => {
     expect(g.livesLost).toBeLessThanOrEqual(START_LIVES);
   });
 });
+
+describe('lives bought with Play Points and life upgrades', () => {
+  it('a game can start with upgraded lives (clamped to 1..5)', () => {
+    const g = makeGame();
+    resetGame(g, 'grid', 3, 5);
+    expect(g.lives).toBe(5);
+    expect(summarize(g).startLives).toBe(5);
+    resetGame(g, 'grid', 3, 9);
+    expect(g.lives).toBe(5);
+    resetGame(g, 'grid', 3, 0);
+    expect(g.lives).toBe(START_LIVES);
+    resetGame(g, 'grid', 3);
+    expect(g.lives).toBe(START_LIVES);
+  });
+
+  it('paid lives stack with the free video life and are counted separately', () => {
+    const g = fresh();
+    g.state = ST_OVER;
+    expect(reviveGame(g, true)).toBe(true);
+    expect(g.lives).toBe(1);
+    expect(g.continued).toBe(0);
+    g.state = ST_OVER;
+    expect(reviveGame(g)).toBe(true); // the free video life is still there
+    g.state = ST_OVER;
+    expect(reviveGame(g)).toBe(false);
+    expect(reviveGame(g, true)).toBe(true);
+    const s = summarize(g);
+    expect(s.livesBought).toBe(2);
+    expect(s.extraLife).toBe(true);
+  });
+
+  it('no revive while the game is still running', () => {
+    const g = fresh();
+    expect(reviveGame(g, true)).toBe(false);
+    expect(g.bought).toBe(0);
+  });
+});

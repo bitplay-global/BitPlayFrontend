@@ -63,6 +63,8 @@ export const CLEAR_MS = 2200;
 export const HIT_DIST = 0.62;
 
 export const START_LIVES = 3;
+/** Most lives a game can start with (base + both life upgrades); the HUD draws up to this many. */
+export const MAX_START_LIVES = 5;
 
 /** Scoring. */
 export const SCORE_BIT = 10;
@@ -88,12 +90,21 @@ export const MAZE_IDS: MazeId[] = ['grid', 'circuit', 'vault', 'orbit', 'core'];
 
 export type MazeDef = { id: MazeId; name: string; unlockLevel: number; price: number };
 export type ShopItem = { id: string; name: string; price: number };
+/** Permanent upgrade: +`lives` starting lives, bought after `requires`. */
+export type LifeUpgrade = ShopItem & { lives: number; requires: string | null };
 
 export type ChaseConfig = {
   enabled: boolean;
   pointsPerScore: number;
   bestBonus: number;
   maxPointsPerGame: number;
+  /** Lives every game starts with before upgrades. */
+  baseLives: number;
+  /** Play Points for one extra life during a game. */
+  lifePrice: number;
+  /** Extra lives that can be bought per game. */
+  maxBoughtLives: number;
+  upgrades: LifeUpgrade[];
   mazes: MazeDef[];
   skins: ShopItem[];
   themes: ShopItem[];
@@ -104,6 +115,13 @@ export const DEFAULT_CONFIG: ChaseConfig = {
   pointsPerScore: 100,
   bestBonus: 20,
   maxPointsPerGame: 150,
+  baseLives: START_LIVES,
+  lifePrice: 100,
+  maxBoughtLives: 2,
+  upgrades: [
+    { id: 'chase_life_1', name: '+1 starting life', price: 3000, lives: 1, requires: null },
+    { id: 'chase_life_2', name: '+1 starting life', price: 8000, lives: 1, requires: 'chase_life_1' },
+  ],
   mazes: [
     { id: 'grid', name: 'Grid', unlockLevel: 0, price: 0 },
     { id: 'circuit', name: 'Circuit', unlockLevel: 3, price: 1000 },

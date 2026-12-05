@@ -8,7 +8,7 @@ import {
 } from './rules';
 import { Layout, Look, Res, buildBoard, disposeLook, makeLook, render, setColors } from './render';
 
-export type PrepareOpts = { maze: string; seed: number; best: number };
+export type PrepareOpts = { maze: string; seed: number; best: number; /** Starting lives (base + upgrades). */ lives?: number };
 
 export type ChaseHandle = {
   /** Reset the board for a new game (or the menu preview) and paint it. */
@@ -18,7 +18,8 @@ export type ChaseHandle = {
   pause: () => void;
   resume: () => void;
   /** Extra life after the rewarded video: same level and bits, Ready countdown. */
-  revive: () => void;
+  /** Extra life; `paid` = bought with Play Points (else the free video life). */
+  revive: (paid?: boolean) => void;
   /** Stop the frame loop (game-over sheet showing). */
   stop: () => void;
   /** End the game now (from the pause sheet); reported through onOver. */
@@ -164,7 +165,7 @@ const ChaseCanvas = forwardRef<ChaseHandle, Props>(function ChaseCanvas(props, r
         const L = look.value;
         if (!g) return;
         const mazeChanged = g.maze !== opts.maze;
-        resetGame(g, opts.maze, opts.seed);
+        resetGame(g, opts.maze, opts.seed, opts.lives);
         if (L) {
           L.best = opts.best;
           if (mazeChanged) buildBoard(L, g, res);
@@ -199,12 +200,12 @@ const ChaseCanvas = forwardRef<ChaseHandle, Props>(function ChaseCanvas(props, r
       })();
       frame.setActive(true);
     },
-    revive: () => {
-      runOnUI(() => {
+    revive: (paid?: boolean) => {
+      runOnUI((p: boolean) => {
         'worklet';
         const g = game.value;
-        if (g) reviveGame(g);
-      })();
+        if (g) reviveGame(g, p);
+      })(!!paid);
       frame.setActive(true);
     },
     stop: () => {

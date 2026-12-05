@@ -43,6 +43,8 @@ export default function BitRunnerScreen() {
   const setP = useCallback((p: Phase) => { phaseRef.current = p; setPhase(p); }, []);
 
   const [config, setConfig] = useState<RunnerConfig>(DEFAULT_CONFIG);
+  /** Revive paid on the crash screen costs the same as a Revive item in the shop. */
+  const revivePrice = config.shop.powerups.find(p => p.id === 'revive')?.price ?? 400;
   const [profile, setProfile] = useState<RunnerProfile>(EMPTY_PROFILE);
   // Play Points earned in other games land in the shared store
   // (services/playPoints); mirror them into the profile the shop reads.
@@ -64,6 +66,7 @@ export default function BitRunnerScreen() {
   const revivesUsed = useRef(0);
   const adReviveUsed = useRef(false);
   const [reviveBusy, setReviveBusy] = useState(false);
+  const [reviveNote, setReviveNote] = useState<string | null>(null);
   const [endInfo, setEndInfo] = useState<{ victory: boolean; best: number; isBest: boolean; rank: number | null; score: number } | null>(null);
 
   // Paid billboard for this stage, else the house fallback brand.
@@ -163,6 +166,7 @@ export default function BitRunnerScreen() {
     }
     claimQueue.current = createClaimQueue();
     revivesUsed.current = 0;
+    setReviveNote(null);
     adReviveUsed.current = false;
     setClaims([]);
     setLastResult(null);
@@ -236,10 +240,25 @@ export default function BitRunnerScreen() {
     loadProfile();
   }, [lastResult, loadProfile, profile.bestScore, setP, userId]);
 
-  const doRevive = useCallback(async (method: 'item' | 'ad') => {
+  const doRevive = useCallback(async (method: 'item' | 'ad' | 'points') => {
     if (revivesUsed.current >= MAX_REVIVES) return;
     const sid = session.current;
-    if (method === 'item') {
+    if (method === 'points') {
+      // The server charges first; no revive without it.
+      if (!sid || offline.current || reviveBusy) return;
+      if (profile.points < revivePrice) { setReviveNote(`You need ${revivePrice} Play Points to revive.`); return; }
+      setReviveBusy(true);
+      setReviveNote(null);
+      try {
+        const d = await runnerApi.revive(userId, sid, 'points');
+        setProfile(p => ({ ...p, points: d.totalPoints ?? p.points, powerups: { ...p.powerups, ...d.powerups } }));
+      } catch (e: any) {
+        setReviveBusy(false);
+        setReviveNote(e?.code === 'INSUFFICIENT_POINTS' ? 'Not enough Play Points to revive.' : e?.status === 409 ? 'No revives left for this run.' : 'Could not reach the server. Try again.');
+        return;
+      }
+      setReviveBusy(false);
+    } else if (method === 'item') {
       if ((profile.powerups.revive || 0) <= 0) return;
       setReviveBusy(true);
       try {
@@ -259,7 +278,8 @@ export default function BitRunnerScreen() {
     revivesUsed.current += 1;
     setP('playing');
     canvas.current?.revive();
-  }, [profile.powerups.revive, setP, userId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile.powerups.revive, profile.points, reviveBusy, setP, userId]);
 
   const doDouble = useCallback(async () => {
     const sid = session.current;
@@ -312,6 +332,7 @@ export default function BitRunnerScreen() {
   const canDouble = !!session.current && !offline.current && !!currentClaim && currentClaim.points != null && !currentClaim.failed && !currentClaim.doubled && (currentClaim.points || 0) > 0;
   const canReviveItem = revivesUsed.current < MAX_REVIVES && (profile.powerups.revive || 0) > 0;
   const canReviveAd = revivesUsed.current < MAX_REVIVES && !adReviveUsed.current;
+  const canRevivePoints = revivesUsed.current < MAX_REVIVES && !!session.current && !offline.current && !!userId;
 
   return (
     <View style={styles.root}>
@@ -410,10 +431,24 @@ export default function BitRunnerScreen() {
             <BigBtn label={reviveBusy ? 'Reviving…' : `Use Revive (${profile.powerups.revive} left)`} icon="heart-pulse" onPress={() => doRevive('item')} primary disabled={reviveBusy} />
           )}
           {canReviveAd && (
-            <BigBtn label={adWaiting ? 'Loading video…' : 'Watch ad → Revive'} icon="play-circle-outline" onPress={() => watchAd('revive')} disabled={adWaiting} />
+            <BigBtn label={adWaiting ? 'Loading video…' : 'Watch ad → Revive'} icon="play-circle-outline" onPress={() => watchAd('revive')} disabled={adWaiting || reviveBusy} primary={!canReviveItem} />
+          )}
+          {canRevivePoints && !canReviveItem && (
+            <PointsBtn
+              label={reviveBusy ? 'Reviving…' : 'Revive'}
+              price={revivePrice}
+              onPress={() => doRevive('points')}
+              disabled={reviveBusy || adWaiting}
+              short={profile.points < revivePrice}
+              primary={!canReviveAd}
+            />
           )}
           <BigBtn label="End run" icon="flag-outline" onPress={() => finishRun(false, lastResult)} />
-          {canReviveAd && <Text style={styles.ovFine}>The video is optional.</Text>}
+          <Text style={styles.ovFine}>
+            {reviveNote || (canRevivePoints && !canReviveItem
+              ? `You have ${profile.points.toLocaleString()} Play Points.${canReviveAd ? ' The video is optional.' : ''}`
+              : canReviveAd ? 'The video is optional.' : '')}
+          </Text>
         </Overlay>
       )}
 
@@ -489,6 +524,28 @@ function Overlay({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Gold "spend Play Points" button: label on the left, price chip on the right. */
+function PointsBtn({ label, price, onPress, disabled, short, primary }: {
+  label: string; price: number; onPress: () => void; disabled?: boolean; short?: boolean; primary?: boolean;
+}) {
+  return (
+    <TouchableOpacity
+      style={[styles.bigBtn, primary && !short ? styles.ptsPrimary : styles.ptsBtn, (disabled || short) && { opacity: 0.6 }]}
+      onPress={onPress}
+      disabled={disabled}
+      activeOpacity={0.85}
+      accessibilityLabel={`${label} for ${price} Play Points`}
+    >
+      <Icon name="heart-plus" size={20} color={primary && !short ? '#0B1020' : C.gold} />
+      <Text style={[styles.bigTxt, primary && !short && { color: '#0B1020' }]} numberOfLines={1}>{label}</Text>
+      <View style={styles.ptsChip}>
+        <Icon name="star-four-points" size={12} color="#0B1020" />
+        <Text style={styles.ptsChipTxt}>{price.toLocaleString()}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 function BigBtn({ label, icon, onPress, primary, sponsor, disabled }: { label: string; icon: string; onPress: () => void; primary?: boolean; sponsor?: boolean; disabled?: boolean }) {
   return (
     <TouchableOpacity
@@ -561,6 +618,10 @@ const styles = StyleSheet.create({
   ovFine: { color: C.dim, fontSize: 12, marginTop: 8, textAlign: 'center' },
   bigBtn: { width: '100%', height: 52, borderRadius: 14, backgroundColor: C.cardHi, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14 },
   bigPrimary: { backgroundColor: C.cyan, borderColor: C.cyan },
+  ptsBtn: { borderColor: C.gold },
+  ptsPrimary: { backgroundColor: C.gold, borderColor: C.gold },
+  ptsChip: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.gold, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, marginLeft: 4 },
+  ptsChipTxt: { color: '#0B1020', fontWeight: '900', fontSize: 13 },
   bigSponsor: { borderColor: 'rgba(250,204,21,0.5)' },
   bigTxt: { color: '#fff', fontSize: 16, fontWeight: '800', flexShrink: 1 },
   adTag: { color: '#0B1020', backgroundColor: C.gold, fontSize: 10, fontWeight: '900', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, overflow: 'hidden', marginLeft: 4 },

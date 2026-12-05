@@ -15,7 +15,7 @@ import { C, PointsPill } from '../games/runner/RunnerPanels';
 import { createClaimQueue } from '../games/shared/claimQueue';
 import { useInterstitial } from '../games/shared/useInterstitial';
 import ChaseCanvas, { ChaseHandle } from '../games/chase/ChaseCanvas';
-import { ACCENT, BRAND_GRAD, DPad, HowToSheet, LeaderboardSheet, MazeThumb, ShopSheet } from '../games/chase/ChasePanels';
+import { ACCENT, BRAND_GRAD, DPad, HowToSheet, LeaderboardSheet, MazeThumb, ShopSheet, ShopTab } from '../games/chase/ChasePanels';
 import { ChaseProfile, EMPTY_PROFILE, EndResult, chaseApi, endPayload } from '../games/chase/api';
 import {
   CHASE_REWARD_LABEL, COLS, ChaseConfig, DEFAULT_CONFIG, INTERSTITIAL_EVERY_GAMES, INTERSTITIAL_MIN_GAP_MS, MazeId, ROWS,
@@ -77,7 +77,7 @@ export default function BitChaseScreen() {
   vibrationRef.current = settings.vibration;
 
   const [sheet, setSheet] = useState<'shop' | 'board' | 'how' | null>(null);
-  const [shopTab, setShopTab] = useState<'skins' | 'themes' | 'mazes' | undefined>(undefined);
+  const [shopTab, setShopTab] = useState<ShopTab | undefined>(undefined);
 
   const maze = settings.maze;
   const mazeOpen = isMazeUnlocked(maze, profile.unlockedMazes, profile.bestLevel, config.mazes);
@@ -124,6 +124,9 @@ export default function BitChaseScreen() {
   const continueConfirmed = useRef(false);
   const continueCall = useRef<Promise<void> | null>(null);
   const forfeited = useRef(false);
+  /** Extra lives bought with Play Points this game (server-charged). */
+  const boughtLives = useRef(0);
+  const [buyingLife, setBuyingLife] = useState(false);
   const gamesFinished = useRef(0);
   const lastAdAt = useRef(0);
   const roundMaze = useRef<MazeId>(maze);
@@ -136,8 +139,8 @@ export default function BitChaseScreen() {
   // Menu preview: the selected maze with the equipped look.
   useEffect(() => {
     if (phase !== 'menu') return;
-    canvas.current?.prepare({ maze, seed: 1, best: mazeBest });
-  }, [phase, maze, mazeBest, layout]);
+    canvas.current?.prepare({ maze, seed: 1, best: mazeBest, lives: profile.lives });
+  }, [phase, maze, mazeBest, layout, profile.lives]);
 
   // ------------------------------------------------------------ finishing
   const sendEnd = useCallback((s: ChaseSummary) => {
@@ -204,7 +207,9 @@ export default function BitChaseScreen() {
     else if (ev & EV_POWER) buzz('power', on);
   }, []);
 
-  const canContinue = () => !continueUsed.current && !forfeited.current;
+  /** A paid life needs the server (it charges first), so only in an online game. */
+  const canBuyLife = () => !!session.current && !offline.current && !!userId && boughtLives.current < config.maxBoughtLives;
+  const canContinue = () => !forfeited.current && (!continueUsed.current || canBuyLife());
 
   const onOver = useCallback((s: ChaseSummary) => {
     lastSummary.current = s;
@@ -214,7 +219,8 @@ export default function BitChaseScreen() {
     setP('over');
     // No extra life on offer: the game is final, bank it straight away.
     if (!canContinue()) { setEnded(true); sendEnd(s); } else setEnded(false);
-  }, [sendEnd, setP]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendEnd, setP, config.maxBoughtLives, userId]);
 
   // ------------------------------------------------------------ ads
   const interstitial = useInterstitial(INTERSTITIAL_MIN_GAP_MS);
@@ -275,6 +281,34 @@ export default function BitChaseScreen() {
     rewarded.show();
   }, [rewarded]);
 
+  /** Extra life paid with Play Points: the server charges, then the life is given. */
+  const buyLife = useCallback(async () => {
+    const sid = session.current;
+    if (buyingLife || phaseRef.current !== 'over' || !sid || !canBuyLife()) return;
+    if (profile.points < config.lifePrice) { setAdNote(`You need ${config.lifePrice} Play Points for an extra life.`); return; }
+    setBuyingLife(true);
+    setAdNote(null);
+    try {
+      const r = await chaseApi.buyLife(userId, sid);
+      if (!mounted.current || session.current !== sid || phaseRef.current !== 'over') return;
+      boughtLives.current += 1;
+      if (r.balance != null) setProfile(p => ({ ...p, points: r.balance as number }));
+      setP('playing');
+      canvas.current?.revive(true);
+    } catch (e: any) {
+      if (!mounted.current) return;
+      setAdNote(
+        e?.code === 'INSUFFICIENT_POINTS' ? 'Not enough Play Points for an extra life.' :
+          e?.code === 'NO_LIVES_LEFT' ? `You can buy up to ${config.maxBoughtLives} extra lives per game.` :
+            'Could not reach the server. Try again.',
+      );
+      if (e?.code === 'NO_LIVES_LEFT') boughtLives.current = config.maxBoughtLives;
+    } finally {
+      if (mounted.current) setBuyingLife(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buyingLife, config.lifePrice, config.maxBoughtLives, profile.points, setP, userId]);
+
   // ------------------------------------------------------------ flow
   const pause = useCallback(() => {
     if (phaseRef.current !== 'playing') return;
@@ -302,17 +336,24 @@ export default function BitChaseScreen() {
     continueConfirmed.current = false;
     continueCall.current = null;
     forfeited.current = false;
+    boughtLives.current = 0;
     lastSummary.current = null;
     queue.current = createClaimQueue();
     setSummary(null);
     setEnded(false);
     setEndState({ kind: 'pending' });
     let seed = (Date.now() ^ Math.floor(Math.random() * 2147483647)) | 0;
+    let lives = profile.lives;
     try {
       if (!userId) throw new Error('no user');
       const r = await chaseApi.start(userId, maze);
       session.current = r.sessionId;
       seed = r.seed;
+      // the server's count (upgrades it knows about) is what /end is checked against
+      if (r.lives != null) {
+        lives = r.lives;
+        if (r.lives !== profile.lives) setProfile(p => ({ ...p, lives: r.lives as number }));
+      }
     } catch (e: any) {
       if (e?.status === 403 && e?.code === 'MAZE_LOCKED') {
         // the server disagrees about the unlock: refresh and send the player to the shop
@@ -326,7 +367,7 @@ export default function BitChaseScreen() {
       offline.current = true; // still playable; points just are not saved
     }
     if (!mounted.current) return;
-    canvas.current?.prepare({ maze, seed, best: profile.best[maze] || 0 });
+    canvas.current?.prepare({ maze, seed, best: profile.best[maze] || 0, lives });
     setP('playing');
     canvas.current?.start();
   }, [config.enabled, mazeOpen, maze, profile, setP, userId, loadProfile]);
@@ -519,9 +560,25 @@ export default function BitChaseScreen() {
 
           {!ended ? (
             <>
-              <BigBtn label={adWaiting ? 'Loading video…' : 'Watch ad → Extra life'} icon="play-circle-outline" onPress={watchAdForLife} disabled={adWaiting} primary />
+              {!continueUsed.current && (
+                <BigBtn label={adWaiting ? 'Loading video…' : 'Watch ad → Extra life'} icon="play-circle-outline" onPress={watchAdForLife} disabled={adWaiting || buyingLife} primary />
+              )}
+              {canBuyLife() && (
+                <PointsBtn
+                  label={buyingLife ? 'Adding life…' : 'Extra life'}
+                  price={config.lifePrice}
+                  onPress={buyLife}
+                  disabled={buyingLife || adWaiting}
+                  short={profile.points < config.lifePrice}
+                  primary={continueUsed.current}
+                />
+              )}
               <BigBtn label="Finish" icon="flag-checkered" onPress={finish} />
-              <Text style={styles.ovFine}>{adNote || 'The video is optional. You keep your level, score and the bits you cleared, once per game.'}</Text>
+              <Text style={styles.ovFine}>
+                {adNote || (canBuyLife()
+                  ? `Keep your level, score and cleared bits. You have ${profile.points.toLocaleString()} Play Points · ${config.maxBoughtLives - boughtLives.current} paid ${config.maxBoughtLives - boughtLives.current === 1 ? 'life' : 'lives'} left this game.`
+                  : 'The video is optional. You keep your level, score and the bits you cleared, once per game.')}
+              </Text>
             </>
           ) : (
             <>
@@ -578,6 +635,28 @@ function BigBtn({ label, icon, onPress, primary, disabled }: { label: string; ic
     <TouchableOpacity style={[styles.bigBtn, primary && styles.bigPrimary, disabled && { opacity: 0.6 }]} onPress={onPress} disabled={disabled} activeOpacity={0.85}>
       <Icon name={icon} size={20} color={primary ? '#0B1020' : '#fff'} />
       <Text style={[styles.bigTxt, primary && { color: '#0B1020' }]} numberOfLines={1}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+/** Gold "spend Play Points" button: label on the left, price chip on the right. */
+function PointsBtn({ label, price, onPress, disabled, short, primary }: {
+  label: string; price: number; onPress: () => void; disabled?: boolean; short?: boolean; primary?: boolean;
+}) {
+  return (
+    <TouchableOpacity
+      style={[styles.bigBtn, primary && !short ? styles.ptsPrimary : styles.ptsBtn, (disabled || short) && { opacity: 0.6 }]}
+      onPress={onPress}
+      disabled={disabled}
+      activeOpacity={0.85}
+      accessibilityLabel={`${label} for ${price} Play Points`}
+    >
+      <Icon name="heart-plus" size={20} color={primary && !short ? '#0B1020' : C.gold} />
+      <Text style={[styles.bigTxt, primary && !short && { color: '#0B1020' }]} numberOfLines={1}>{label}</Text>
+      <View style={styles.ptsChip}>
+        <Icon name="star-four-points" size={12} color="#0B1020" />
+        <Text style={styles.ptsChipTxt}>{price.toLocaleString()}</Text>
+      </View>
     </TouchableOpacity>
   );
 }
@@ -657,5 +736,9 @@ const styles = StyleSheet.create({
   pointsNote: { color: C.dim, fontSize: 12, marginTop: 4, textAlign: 'center' },
   bigBtn: { width: '100%', height: 52, borderRadius: 14, backgroundColor: C.cardHi, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14 },
   bigPrimary: { backgroundColor: ACCENT, borderColor: ACCENT },
+  ptsBtn: { borderColor: C.gold },
+  ptsPrimary: { backgroundColor: C.gold, borderColor: C.gold },
+  ptsChip: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.gold, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, marginLeft: 4 },
+  ptsChipTxt: { color: '#0B1020', fontWeight: '900', fontSize: 13 },
   bigTxt: { color: '#fff', fontSize: 16, fontWeight: '800', flexShrink: 1 },
 });

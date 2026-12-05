@@ -17,6 +17,8 @@ export type SnakeProfile = {
   equipped: { skin: string; theme: string };
   unlockedMazes: string[];
   gamesPlayed: number;
+  /** Owns the free-continue upgrade. */
+  freeContinue: boolean;
 };
 
 export const EMPTY_PROFILE: SnakeProfile = {
@@ -26,6 +28,7 @@ export const EMPTY_PROFILE: SnakeProfile = {
   equipped: { skin: DEFAULT_SKIN, theme: DEFAULT_THEME },
   unlockedMazes: ['box'],
   gamesPlayed: 0,
+  freeContinue: false,
 };
 
 export type EndResult = {
@@ -92,6 +95,7 @@ export function normProfile(p: any): SnakeProfile {
     },
     unlockedMazes: Array.from(new Set(['box', ...strList(p.unlockedMazes, [])])),
     gamesPlayed: num(p.gamesPlayed),
+    freeContinue: !!p.freeContinue,
   };
 }
 
@@ -118,6 +122,9 @@ export function normConfig(c: any): SnakeConfig {
     pointsPerFood: num(c.pointsPerFood, DEFAULT_CONFIG.pointsPerFood),
     bestBonus: num(c.bestBonus, DEFAULT_CONFIG.bestBonus),
     maxPointsPerGame: num(c.maxPointsPerGame, DEFAULT_CONFIG.maxPointsPerGame),
+    continuePrice: Math.max(1, num(c.continuePrice, DEFAULT_CONFIG.continuePrice)),
+    maxBoughtContinues: Math.max(0, num(c.maxBoughtContinues, DEFAULT_CONFIG.maxBoughtContinues)),
+    upgrades: Array.isArray(c.upgrades) ? normItems(c.upgrades, []) : DEFAULT_CONFIG.upgrades,
     modes: modes.length ? modes : DEFAULT_CONFIG.modes,
     mazes,
     skins: normItems(c.skins, DEFAULT_CONFIG.skins),
@@ -174,8 +181,15 @@ export const snakeApi = {
       duplicate: !!d.duplicate,
     };
   },
-  async continue(userId: string, sessionId: string) {
-    return call('POST', '/continue', { user_id: userId, session_id: sessionId });
+  /** Continue after the rewarded video ('ad') or with the free-continue upgrade ('free'). */
+  async continue(userId: string, sessionId: string, method: 'ad' | 'free' = 'ad') {
+    return call('POST', '/continue', { user_id: userId, session_id: sessionId, method });
+  },
+  /** Continue paid with Play Points; the server charges before answering. */
+  async buyContinue(userId: string, sessionId: string): Promise<{ balance: number | null }> {
+    const d: any = await call('POST', '/continue', { user_id: userId, session_id: sessionId, method: 'points' });
+    if (d.balance != null) setPlayPointsBalance(d.balance);
+    return { balance: d.balance == null ? null : num(d.balance) };
   },
   async buy(userId: string, item: string) {
     const d: any = await call('POST', '/shop/buy', { user_id: userId, item });
@@ -184,6 +198,7 @@ export const snakeApi = {
       balance: d.balance == null ? null : num(d.balance),
       owned: Array.isArray(d.owned) ? strList(d.owned, []) : null,
       unlockedMazes: Array.isArray(d.unlockedMazes) ? strList(d.unlockedMazes, []) : null,
+      freeContinue: typeof d.freeContinue === 'boolean' ? d.freeContinue : null,
     };
   },
   async equip(userId: string, sel: { skin?: string; theme?: string }) {

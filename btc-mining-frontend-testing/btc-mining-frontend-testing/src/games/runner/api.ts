@@ -101,8 +101,11 @@ export const runnerApi = {
     setPlayPointsBalance(d.totalPoints);
     return d;
   },
-  async revive(userId: string, sessionId: string, method: 'item' | 'ad') {
-    return call<{ powerups: Record<string, number> }>('POST', '/runner/revive', { userId, sessionId, method });
+  /** Revive by item, by ad, or paid with Play Points on the spot ('points', the Revive item's price). */
+  async revive(userId: string, sessionId: string, method: 'item' | 'ad' | 'points') {
+    const d = await call<{ powerups: Record<string, number>; totalPoints?: number }>('POST', '/runner/revive', { userId, sessionId, method });
+    if (method === 'points' && d.totalPoints != null) setPlayPointsBalance(d.totalPoints);
+    return d;
   },
   async end(userId: string, sessionId: string, score: number, stageReached: number, coinsTotal: number) {
     return call<{ bestScore: number; isBest: boolean; rank: number | null }>(

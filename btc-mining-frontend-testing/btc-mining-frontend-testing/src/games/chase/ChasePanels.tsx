@@ -114,7 +114,7 @@ function Tabs<T extends string>({ value, options, onChange }: { value: T; option
 }
 
 // ---------------------------------------------------------------- shop
-type ShopTab = 'skins' | 'themes' | 'mazes';
+export type ShopTab = 'skins' | 'themes' | 'mazes' | 'lives';
 type ShopProps = {
   visible: boolean;
   onClose: () => void;
@@ -135,7 +135,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
 
   const fail = useCallback((e: any, item?: string) => {
     if (!live.current) return;
-    if (e?.code === 'ALREADY_OWNED' || (e?.status === 409 && item)) {
+    if (e?.code === 'ALREADY_OWNED' || (e?.status === 409 && item && e?.code !== 'NEEDS_PREVIOUS')) {
       // Already ours (e.g. bought on another device): reflect it locally.
       if (item) {
         onProfile(p => item.startsWith('maze_')
@@ -144,6 +144,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
       }
       return;
     }
+    if (e?.code === 'NEEDS_PREVIOUS') { setMsg('Buy the first +1 life upgrade before this one.'); return; }
     setMsg(e?.code === 'INSUFFICIENT_POINTS' || e?.status === 400 || e?.status === 402 ? 'Not enough Play Points yet. Keep playing!' : 'Could not reach the server. Try again.');
   }, [onProfile]);
 
@@ -158,6 +159,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
         points: d.balance ?? p.points,
         owned: d.owned ? Array.from(new Set([...p.owned, ...d.owned])) : item.startsWith('maze_') ? p.owned : [...p.owned, item],
         unlockedMazes: d.unlockedMazes ? Array.from(new Set(['grid', ...d.unlockedMazes])) : item.startsWith('maze_') ? [...p.unlockedMazes, item.slice(5)] : p.unlockedMazes,
+        lives: d.lives ?? p.lives,
       }));
     } catch (e) { fail(e, item); } finally { if (live.current) setBusy(null); }
   }, [busy, userId, onProfile, fail]);
@@ -198,7 +200,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
 
   return (
     <Sheet visible={visible} title="Chase Shop" onClose={onClose} right={<PointsPill points={profile.points} />}>
-      <Tabs value={tab} onChange={setTab} options={[['skins', 'Coins'], ['themes', 'Themes'], ['mazes', 'Mazes']]} />
+      <Tabs value={tab} onChange={setTab} options={[['skins', 'Coins'], ['themes', 'Themes'], ['mazes', 'Mazes'], ['lives', 'Lives']]} />
       {msg ? <Text style={s.msg}>{msg}</Text> : null}
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         {tab === 'skins' && config.skins.map(i => renderItem(i, 'skin'))}
@@ -224,6 +226,45 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
             </View>
           );
         })}
+        {tab === 'lives' && (
+          <>
+            <View style={s.livesHead}>
+              <Icon name="heart" size={20} color="#F472B6" />
+              <Text style={s.livesHeadTxt}>You start every game with {profile.lives} {profile.lives === 1 ? 'life' : 'lives'}</Text>
+            </View>
+            {config.upgrades.map((u, i) => {
+              const owned = profile.owned.includes(u.id);
+              const locked = !!u.requires && !profile.owned.includes(u.requires);
+              const affordable = profile.points >= u.price;
+              const total = config.baseLives + config.upgrades.slice(0, i + 1).reduce((n, x) => n + x.lives, 0);
+              return (
+                <View key={u.id} style={[s.row, owned && { borderColor: ACCENT }]}>
+                  <View style={s.lifeIcon}>
+                    <Icon name="heart-plus" size={30} color="#F472B6" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.rowName}>{u.name}</Text>
+                    <Text style={s.rowSub}>
+                      {owned ? `Owned · start with ${total} lives` : locked ? 'Buy the previous upgrade first' : `Start every game with ${total} lives. Yours forever.`}
+                    </Text>
+                  </View>
+                  {owned ? <Icon name="check-circle" size={24} color={ACCENT} /> : busy === u.id ? <ActivityIndicator color={ACCENT} /> : (
+                    <TouchableOpacity style={[s.btnSm, affordable && !locked ? s.btnGold : s.btnGhost]} disabled={!affordable || locked} onPress={() => buy(u.id)} accessibilityLabel={`Buy ${u.name} for ${u.price} Play Points`}>
+                      <Text style={affordable && !locked ? s.btnSmTxtDark : s.btnSmTxt}>{u.price.toLocaleString()}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })}
+            <View style={s.row}>
+              <View style={s.lifeIcon}><Icon name="heart-pulse" size={30} color="#4ADE80" /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.rowName}>Extra life in a game</Text>
+                <Text style={s.rowSub}>When you run out of lives, keep going for {config.lifePrice} Play Points (up to {config.maxBoughtLives} per game), or watch a free video once.</Text>
+              </View>
+            </View>
+          </>
+        )}
         <Text style={s.fine}>Play Points are earned in Bit Chase and the other Game Zone games. They have no cash value and can't be bought, sold, transferred, or exchanged for mining power (GH/s), BTC or anything outside the games.</Text>
       </ScrollView>
     </Sheet>
@@ -350,6 +391,9 @@ const s = StyleSheet.create({
   btnSmTxt: { color: C.dim, fontWeight: '800' },
   btnSmTxtDark: { color: '#0B1020', fontWeight: '800' },
   fine: { color: C.dim, fontSize: 12, textAlign: 'center', marginTop: 10, lineHeight: 17 },
+  livesHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, paddingHorizontal: 4 },
+  livesHeadTxt: { color: C.text, fontSize: 14, fontWeight: '700' },
+  lifeIcon: { width: 64, height: 64, borderRadius: 12, backgroundColor: '#0B1026', alignItems: 'center', justifyContent: 'center' },
   empty: { color: C.dim, textAlign: 'center', marginTop: 30 },
   chipBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
   chipBtnOn: { backgroundColor: ACCENT, borderColor: ACCENT },

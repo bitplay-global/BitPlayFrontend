@@ -57,10 +57,15 @@ type ShopProps = {
   profile: RunnerProfile;
   userId: string;
   onProfile: (p: RunnerProfile) => void;
+  /** Tab to show each time the sheet opens (default: characters). */
+  initialTab?: RunnerShopTab;
 };
 
-export function ShopSheet({ visible, onClose, config, profile, userId, onProfile }: ShopProps) {
-  const [tab, setTab] = useState<'characters' | 'trails' | 'powerups'>('characters');
+export type RunnerShopTab = 'characters' | 'trails' | 'powerups';
+
+export function ShopSheet({ visible, onClose, config, profile, userId, onProfile, initialTab }: ShopProps) {
+  const [tab, setTab] = useState<RunnerShopTab>('characters');
+  useEffect(() => { if (visible && initialTab) setTab(initialTab); }, [visible, initialTab]);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 

@@ -1,6 +1,8 @@
 import { SERVER_BASE_URL, getMobileSecurityHeaders } from '../../config/api';
 import { setPlayPointsBalance } from '../../services/playPoints';
-import { ChaseConfig, DEFAULT_CONFIG, START_LIVES, DEFAULT_SKIN, DEFAULT_THEME, FREE_ITEMS, MAZE_IDS, MazeId, ShopItem } from './config';
+import {
+  ChaseConfig, DEFAULT_CONFIG, START_LIVES, MAX_START_LIVES, DEFAULT_SKIN, DEFAULT_THEME, FREE_ITEMS, LifeUpgrade, MAZE_IDS, MazeId, ShopItem,
+} from './config';
 
 /**
  * Bit Chase backend (base `${SERVER_BASE_URL}/api/chase`). Points are the
@@ -18,6 +20,8 @@ export type ChaseProfile = {
   equipped: { skin: string; theme: string };
   unlockedMazes: string[];
   gamesPlayed: number;
+  /** Lives every game starts with (base + life upgrades owned). */
+  lives: number;
 };
 
 const zeroMazes = (): PerMaze => ({ grid: 0, circuit: 0, vault: 0, orbit: 0, core: 0 });
@@ -30,6 +34,7 @@ export const EMPTY_PROFILE: ChaseProfile = {
   equipped: { skin: DEFAULT_SKIN, theme: DEFAULT_THEME },
   unlockedMazes: ['grid'],
   gamesPlayed: 0,
+  lives: START_LIVES,
 };
 
 export type EndResult = {
@@ -52,17 +57,24 @@ export type EndBody = {
   durationMs: number; livesUsed: number; extraLife: boolean;
 };
 
+/** What the game-over summary knows about lives (see rules.ts summarize). */
+export type EndInput = EndBody & { livesBought?: number; startLives?: number };
+
 /**
  * The /end body for a finished game. The server rejects `extraLife: true`
- * unless /continue succeeded for the session, and checks
- * livesUsed <= START_LIVES + (extraLife ? 1 : 0). An extra life the player
- * earned but the server never confirmed is therefore reported as no extra
- * life, with livesUsed capped at START_LIVES.
+ * unless the ad /continue succeeded for the session, and checks
+ * livesUsed <= startLives + boughtLives + (extraLife ? 1 : 0), all as it
+ * recorded them. An ad life the server never confirmed is reported as no
+ * extra life, and livesUsed is capped to what the server will accept (paid
+ * lives are only given after the server charged them, so they always count).
  */
-export function endPayload(s: EndBody, continueConfirmed: boolean): EndBody {
+export function endPayload(s: EndInput, continueConfirmed: boolean): EndBody {
   const extra = !!s.extraLife && continueConfirmed;
   const lives = Math.max(0, Math.round(s.livesUsed));
-  return { ...s, extraLife: extra, livesUsed: extra ? Math.min(lives, START_LIVES + 1) : Math.min(lives, START_LIVES) };
+  const start = Math.max(1, Math.round(s.startLives ?? START_LIVES));
+  const cap = start + Math.max(0, Math.round(s.livesBought ?? 0)) + (extra ? 1 : 0);
+  const { livesBought: _b, startLives: _s, ...body } = s;
+  return { ...body, extraLife: extra, livesUsed: Math.min(lives, cap) };
 }
 
 export type LbRow = { rank: number; name: string; score: number; level: number };
@@ -124,6 +136,7 @@ export function normProfile(p: any): ChaseProfile {
     },
     unlockedMazes: Array.from(new Set(['grid', ...strList(p.unlockedMazes, []).map(m => m.replace(/^maze_/, ''))])),
     gamesPlayed: num(p.gamesPlayed),
+    lives: livesFrom(p.lives),
   };
 }
 
@@ -133,6 +146,19 @@ function normItems(v: any, d: ShopItem[]): ShopItem[] {
     .filter(i => i && typeof i.id === 'string')
     .map(i => ({ id: String(i.id), name: String(i.name || i.id), price: Math.max(0, num(i.price)) }));
   return out.length ? out : d;
+}
+
+const livesFrom = (v: any) => Math.max(1, Math.min(MAX_START_LIVES, Math.round(num(v, START_LIVES)) || START_LIVES));
+
+function normUpgrades(v: any): LifeUpgrade[] {
+  if (!Array.isArray(v)) return DEFAULT_CONFIG.upgrades;
+  const out = v
+    .filter(u => u && typeof u.id === 'string')
+    .map(u => ({
+      id: String(u.id), name: String(u.name || u.id), price: Math.max(0, num(u.price)),
+      lives: Math.max(1, num(u.lives, 1)), requires: typeof u.requires === 'string' ? u.requires : null,
+    }));
+  return out;
 }
 
 export function normConfig(c: any): ChaseConfig {
@@ -149,6 +175,10 @@ export function normConfig(c: any): ChaseConfig {
     pointsPerScore: num(c.pointsPerScore, DEFAULT_CONFIG.pointsPerScore),
     bestBonus: num(c.bestBonus, DEFAULT_CONFIG.bestBonus),
     maxPointsPerGame: num(c.maxPointsPerGame, DEFAULT_CONFIG.maxPointsPerGame),
+    baseLives: livesFrom(c.baseLives ?? DEFAULT_CONFIG.baseLives),
+    lifePrice: Math.max(1, num(c.lifePrice, DEFAULT_CONFIG.lifePrice)),
+    maxBoughtLives: Math.max(0, num(c.maxBoughtLives, DEFAULT_CONFIG.maxBoughtLives)),
+    upgrades: normUpgrades(c.upgrades),
     mazes,
     skins: normItems(c.skins, DEFAULT_CONFIG.skins),
     themes: normItems(c.themes, DEFAULT_CONFIG.themes),
@@ -176,7 +206,7 @@ export const chaseApi = {
   async start(userId: string, maze: MazeId) {
     const d: any = await call('POST', '/start', { user_id: userId, maze });
     if (!d.session_id) throw new Error('no session');
-    return { sessionId: String(d.session_id), seed: seedFrom(d.seed), startedAt: d.startedAt };
+    return { sessionId: String(d.session_id), seed: seedFrom(d.seed), startedAt: d.startedAt, lives: d.lives == null ? null : livesFrom(d.lives) };
   },
   async end(userId: string, sessionId: string, r: EndBody): Promise<EndResult> {
     const d: any = await call('POST', '/end', {
@@ -203,8 +233,15 @@ export const chaseApi = {
       duplicate: !!d.duplicate,
     };
   },
+  /** Free extra life after the rewarded video (once per game). */
   async continue(userId: string, sessionId: string) {
-    return call('POST', '/continue', { user_id: userId, session_id: sessionId });
+    return call('POST', '/continue', { user_id: userId, session_id: sessionId, method: 'ad' });
+  },
+  /** Extra life paid with Play Points; the server charges before answering. */
+  async buyLife(userId: string, sessionId: string): Promise<{ balance: number | null }> {
+    const d: any = await call('POST', '/continue', { user_id: userId, session_id: sessionId, method: 'points' });
+    if (d.balance != null) setPlayPointsBalance(d.balance);
+    return { balance: d.balance == null ? null : num(d.balance) };
   },
   async buy(userId: string, item: string) {
     const d: any = await call('POST', '/shop/buy', { user_id: userId, item });
@@ -213,6 +250,7 @@ export const chaseApi = {
       balance: d.balance == null ? null : num(d.balance),
       owned: Array.isArray(d.owned) ? strList(d.owned, []) : null,
       unlockedMazes: Array.isArray(d.unlockedMazes) ? strList(d.unlockedMazes, []).map(m => m.replace(/^maze_/, '')) : null,
+      lives: d.lives == null ? null : livesFrom(d.lives),
     };
   },
   async equip(userId: string, sel: { skin?: string; theme?: string }) {

@@ -4,7 +4,7 @@ import { Canvas, Path, Skia } from '@shopify/react-native-skia';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { C, PointsPill } from '../runner/RunnerPanels';
 import {
-  COLS, MAZE_IDS, MAZE_LAYOUTS, MazeId, ModeId, ROWS, ShopItem, SnakeConfig, isMazeUnlocked, previousMaze, skinColors, skinOf, themeOf,
+  COLS, FREE_CONTINUE_UPGRADE, MAZE_IDS, MAZE_LAYOUTS, MazeId, ModeId, ROWS, ShopItem, SnakeConfig, isMazeUnlocked, previousMaze, skinColors, skinOf, themeOf,
 } from './config';
 import { LbMe, LbRow, SnakeProfile, snakeApi } from './api';
 import { DOWN, LEFT, RIGHT, UP } from './rules';
@@ -115,11 +115,13 @@ type ShopProps = {
   profile: SnakeProfile;
   userId: string;
   onProfile: (fn: (p: SnakeProfile) => SnakeProfile) => void;
-  initialTab?: 'skins' | 'themes' | 'mazes';
+  initialTab?: ShopTab;
 };
 
+export type ShopTab = 'skins' | 'themes' | 'mazes' | 'upgrades';
+
 export function ShopSheet({ visible, onClose, config, profile, userId, onProfile, initialTab }: ShopProps) {
-  const [tab, setTab] = useState<'skins' | 'themes' | 'mazes'>('skins');
+  const [tab, setTab] = useState<ShopTab>('skins');
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const live = useRef(true);
@@ -150,6 +152,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
         points: d.balance ?? p.points,
         owned: d.owned ? Array.from(new Set([...p.owned, ...d.owned])) : item.startsWith('maze_') ? p.owned : [...p.owned, item],
         unlockedMazes: d.unlockedMazes ? Array.from(new Set(['box', ...d.unlockedMazes])) : item.startsWith('maze_') ? [...p.unlockedMazes, item.slice(5)] : p.unlockedMazes,
+        freeContinue: d.freeContinue ?? (item === FREE_CONTINUE_UPGRADE ? true : p.freeContinue),
       }));
     } catch (e) { fail(e, item); } finally { if (live.current) setBusy(null); }
   }, [busy, userId, onProfile, fail]);
@@ -189,7 +192,7 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
 
   return (
     <Sheet visible={visible} title="Snake Shop" onClose={onClose} right={<PointsPill points={profile.points} />}>
-      <Tabs value={tab} onChange={setTab} options={[['skins', 'Skins'], ['themes', 'Themes'], ['mazes', 'Mazes']]} />
+      <Tabs value={tab} onChange={setTab} options={[['skins', 'Skins'], ['themes', 'Themes'], ['mazes', 'Mazes'], ['upgrades', 'Lives']]} />
       {msg ? <Text style={s.msg}>{msg}</Text> : null}
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         {tab === 'skins' && config.skins.map(i => renderItem(i, 'skin'))}
@@ -215,6 +218,35 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
             </View>
           );
         })}
+        {tab === 'upgrades' && (
+          <>
+            {config.upgrades.map(u => {
+              const owned = profile.owned.includes(u.id) || (u.id === FREE_CONTINUE_UPGRADE && profile.freeContinue);
+              const affordable = profile.points >= u.price;
+              return (
+                <View key={u.id} style={[s.row, owned && { borderColor: ACCENT }]}>
+                  <View style={s.upIcon}><Icon name="heart-plus" size={30} color="#F472B6" /></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.rowName}>{u.name}</Text>
+                    <Text style={s.rowSub}>{owned ? 'Owned · one free continue in every game' : 'Keep going once per game after a crash, no video needed. Yours forever.'}</Text>
+                  </View>
+                  {owned ? <Icon name="check-circle" size={24} color={ACCENT} /> : busy === u.id ? <ActivityIndicator color={ACCENT} /> : (
+                    <TouchableOpacity style={[s.btnSm, affordable ? s.btnGold : s.btnGhost]} disabled={!affordable} onPress={() => buy(u.id)} accessibilityLabel={`Buy ${u.name} for ${u.price} Play Points`}>
+                      <Text style={affordable ? s.btnSmTxtDark : s.btnSmTxt}>{u.price.toLocaleString()}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })}
+            <View style={s.row}>
+              <View style={s.upIcon}><Icon name="heart-pulse" size={30} color="#4ADE80" /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.rowName}>Continue in a game</Text>
+                <Text style={s.rowSub}>After a crash, keep your score and length for {config.continuePrice} Play Points (up to {config.maxBoughtContinues} per game), or watch a free video once.</Text>
+              </View>
+            </View>
+          </>
+        )}
         <Text style={s.fine}>Play Points are earned in Bit Snake, Bit Runner and the other Game Zone games. They have no cash value and can't be bought, sold, transferred, or exchanged for mining power (GH/s), BTC or anything outside the games.</Text>
       </ScrollView>
     </Sheet>
@@ -357,6 +389,7 @@ const s = StyleSheet.create({
   btnSmTxt: { color: C.dim, fontWeight: '800' },
   btnSmTxtDark: { color: '#0B1020', fontWeight: '800' },
   fine: { color: C.dim, fontSize: 12, textAlign: 'center', marginTop: 10, lineHeight: 17 },
+  upIcon: { width: 64, height: 64, borderRadius: 12, backgroundColor: '#0B1026', alignItems: 'center', justifyContent: 'center' },
   empty: { color: C.dim, textAlign: 'center', marginTop: 30 },
   chipBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
   chipBtnOn: { backgroundColor: ACCENT, borderColor: ACCENT },

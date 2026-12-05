@@ -235,12 +235,13 @@ export default function GameZoneScreen() {
               {GAMES.length} games <Text style={styles.headerSubDot}>&middot;</Text> <Text style={styles.accent}>Earn {PLAY_POINTS_NAME}</Text>
             </Text>
           </View>
-          {/* Shared Play Points balance; the shop lives in Bit Runner. */}
-          <PressScale onPress={() => navigation.navigate('BitRunner' as never)}>
-            <View style={styles.pointsPill} accessibilityRole="button" accessibilityLabel={`${playPoints ?? 0} ${PLAY_POINTS_NAME}. Open the Bit Runner shop.`}>
+          {/* Shared Play Points balance; opens the Play Points Shop (every game's lives, power-ups and looks). */}
+          <PressScale onPress={() => navigation.navigate('PlayPointsShop' as never)}>
+            <View style={styles.pointsPill} accessibilityRole="button" accessibilityLabel={`${playPoints ?? 0} ${PLAY_POINTS_NAME}. Open the Play Points Shop.`}>
               <MaterialCommunityIcons name="star-four-points" size={14} color="#FBBF24" />
               <Text style={styles.pointsPillTxt}>{playPoints == null ? '—' : playPoints.toLocaleString()}</Text>
               <Text style={styles.pointsPillUnit}>pts</Text>
+              <MaterialCommunityIcons name="storefront-outline" size={15} color="#FDE68A" style={{ marginLeft: 2 }} />
             </View>
           </PressScale>
           {/* (The "24" capsule repeated the game count shown under the title.) */}
@@ -421,11 +422,11 @@ export default function GameZoneScreen() {
             </View>
             <View style={styles.promoText}>
               <Text style={styles.promoTitle}>Play More, Earn More</Text>
-              <Text style={styles.promoDesc}>Play games to earn Play Points for Bit Runner items and the leaderboard. No cash value.</Text>
+              <Text style={styles.promoDesc}>Play games to earn Play Points for extra lives, power-ups, new looks and the leaderboard. No cash value.</Text>
             </View>
-            <PressScale onPress={() => navigation.navigate('FAQScreen' as never)}>
-              <View style={styles.promoBtn}>
-                <Text style={styles.promoBtnTxt}>How it works</Text>
+            <PressScale onPress={() => navigation.navigate('PlayPointsShop' as never)}>
+              <View style={styles.promoBtn} accessibilityRole="button" accessibilityLabel="Open the Play Points Shop">
+                <Text style={styles.promoBtnTxt}>Open shop</Text>
               </View>
             </PressScale>
           </View>
