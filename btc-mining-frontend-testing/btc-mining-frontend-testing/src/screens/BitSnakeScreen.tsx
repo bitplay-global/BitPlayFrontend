@@ -269,8 +269,8 @@ export default function BitSnakeScreen() {
     setBuyingContinue(true);
     setAdNote(null);
     try {
-      const r = await snakeApi.buyContinue(userId, sid);
-      if (!mounted.current || session.current !== sid || phaseRef.current !== 'over') return;
+      const r = await snakeApi.buyContinue(userId, sid, boughtContinues.current + 1);
+      if (!mounted.current || session.current !== sid || phaseRef.current !== 'over' || endSent.current) return;
       boughtContinues.current += 1;
       if (r.balance != null) setProfile(p => ({ ...p, points: r.balance as number }));
       setP('playing');
@@ -572,7 +572,7 @@ export default function BitSnakeScreen() {
                   primary={continueUsed.current && !canFree()}
                 />
               )}
-              <BigBtn label="Finish" icon="flag-checkered" onPress={finish} />
+              <BigBtn label="Finish" icon="flag-checkered" onPress={finish} disabled={buyingContinue} />
               <Text style={styles.ovFine}>
                 {adNote || (canBuyContinue()
                   ? `Keep your score and length. You have ${profile.points.toLocaleString()} Play Points · ${config.maxBoughtContinues - boughtContinues.current} paid ${config.maxBoughtContinues - boughtContinues.current === 1 ? 'continue' : 'continues'} left this game.`

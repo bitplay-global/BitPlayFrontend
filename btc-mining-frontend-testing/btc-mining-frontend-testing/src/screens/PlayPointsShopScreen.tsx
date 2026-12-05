@@ -25,18 +25,23 @@ import { EMPTY_PROFILE as SNAKE_EMPTY, SnakeProfile, snakeApi } from '../games/s
 import { DEFAULT_CONFIG as SNAKE_DEFAULT, FREE_CONTINUE_UPGRADE, SnakeConfig } from '../games/snake/config';
 import { EMPTY_PROFILE as CHASE_EMPTY, ChaseProfile, chaseApi } from '../games/chase/api';
 import { DEFAULT_CONFIG as CHASE_DEFAULT, ChaseConfig } from '../games/chase/config';
+import { ShopSheet as MatchShop, MatchShopTab } from '../games/match/MatchPanels';
+import { EMPTY_PROFILE as MATCH_EMPTY, MatchProfile, matchApi } from '../games/match/api';
+import { DEFAULT_CONFIG as MATCH_DEFAULT, MatchConfig } from '../games/match/config';
 
 const BRAND_GRAD = ['#22D3EE', '#8B5CF6'];
 const ICONS = {
   runner: require('../assets/images/icon_bit_runner.png'),
   snake: require('../assets/images/icon_bit_snake.png'),
   chase: require('../assets/images/icon_bit_chase.png'),
+  match: require('../assets/images/icon_bit_match.png'),
 };
 
 type Open =
   | { game: 'runner'; tab: RunnerShopTab }
   | { game: 'snake'; tab: SnakeShopTab }
   | { game: 'chase'; tab: ChaseShopTab }
+  | { game: 'match'; tab: MatchShopTab }
   | null;
 
 export default function PlayPointsShopScreen() {
@@ -51,6 +56,8 @@ export default function PlayPointsShopScreen() {
   const [runner, setRunner] = useState<RunnerProfile>(RUNNER_EMPTY);
   const [snake, setSnake] = useState<SnakeProfile>(SNAKE_EMPTY);
   const [chase, setChase] = useState<ChaseProfile>(CHASE_EMPTY);
+  const [matchCfg, setMatchCfg] = useState<MatchConfig>(MATCH_DEFAULT);
+  const [match, setMatch] = useState<MatchProfile>(MATCH_EMPTY);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<Open>(null);
@@ -63,8 +70,10 @@ export default function PlayPointsShopScreen() {
     runnerApi.config().then(c => live.current && setRunnerCfg(c)).catch(() => undefined);
     snakeApi.config().then(c => live.current && setSnakeCfg(c)).catch(() => undefined);
     chaseApi.config().then(c => live.current && setChaseCfg(c)).catch(() => undefined);
+    matchApi.config().then(c => live.current && setMatchCfg(c)).catch(() => undefined);
     if (!userId) { setLoading(false); setFailed(true); return; }
     const r = await Promise.allSettled([runnerApi.profile(userId), snakeApi.profile(userId), chaseApi.profile(userId)]);
+    matchApi.profile(userId).then(p => live.current && setMatch(p)).catch(() => undefined);
     if (!live.current) return;
     if (r[0].status === 'fulfilled') setRunner(r[0].value);
     if (r[1].status === 'fulfilled') setSnake(r[1].value);
@@ -96,6 +105,8 @@ export default function PlayPointsShopScreen() {
   const chaseLooks = lookCount(chase.owned, [...chaseCfg.skins, ...chaseCfg.themes]);
   const snakeMazes = { have: snake.unlockedMazes.length, total: snakeCfg.mazes.length };
   const chaseMazes = { have: chase.unlockedMazes.length, total: chaseCfg.mazes.length };
+  const matchThemes = lookCount(match.owned, matchCfg.themes);
+  const matchBoosters = (match.boosters.hammer || 0) + (match.boosters.shuffle || 0);
 
   return (
     <View style={s.root}>
@@ -155,6 +166,16 @@ export default function PlayPointsShopScreen() {
             onPress={() => setOpen({ game: 'runner', tab: 'powerups' })}
           />
 
+          <Card
+            icon={ICONS.match}
+            game="Bit Match"
+            title="Hammer & Shuffle boosters"
+            sub={`You have ${match.boosters.hammer || 0} hammers and ${match.boosters.shuffle || 0} shuffles. +5 moves mid-level: ${matchCfg.movesPrice} pts.`}
+            badge={matchBoosters ? `${matchBoosters}` : undefined}
+            cta="Stock up"
+            onPress={() => setOpen({ game: 'match', tab: 'boosters' })}
+          />
+
           <Text style={s.section}>Looks & mazes</Text>
           <Card
             icon={ICONS.runner}
@@ -181,6 +202,15 @@ export default function PlayPointsShopScreen() {
             onPress={() => setOpen({ game: 'chase', tab: 'skins' })}
           />
 
+          <Card
+            icon={ICONS.match}
+            game="Bit Match"
+            title="Gem themes"
+            sub={`${matchThemes.have} of ${matchThemes.total} owned`}
+            cta="Shop"
+            onPress={() => setOpen({ game: 'match', tab: 'themes' })}
+          />
+
           <Text style={s.fine}>
             Play Points are earned by playing Game Zone games. They have no cash value and can't be bought, sold, transferred, or exchanged for mining power (GH/s), BTC or anything outside the games.
           </Text>
@@ -204,6 +234,15 @@ export default function PlayPointsShopScreen() {
         userId={userId}
         onProfile={fn => setSnake(p => fn(withPoints(p)))}
         initialTab={open?.game === 'snake' ? open.tab : undefined}
+      />
+      <MatchShop
+        visible={open?.game === 'match'}
+        onClose={() => setOpen(null)}
+        config={matchCfg}
+        profile={withPoints(match)}
+        userId={userId}
+        onProfile={fn => setMatch(p => fn(withPoints(p)))}
+        initialTab={open?.game === 'match' ? open.tab : undefined}
       />
       <ChaseShop
         visible={open?.game === 'chase'}

@@ -289,8 +289,9 @@ export default function BitChaseScreen() {
     setBuyingLife(true);
     setAdNote(null);
     try {
-      const r = await chaseApi.buyLife(userId, sid);
-      if (!mounted.current || session.current !== sid || phaseRef.current !== 'over') return;
+      const r = await chaseApi.buyLife(userId, sid, boughtLives.current + 1);
+      // the game may have been banked meanwhile (Finish is disabled while buying, but be safe)
+      if (!mounted.current || session.current !== sid || phaseRef.current !== 'over' || endSent.current) return;
       boughtLives.current += 1;
       if (r.balance != null) setProfile(p => ({ ...p, points: r.balance as number }));
       setP('playing');
@@ -573,7 +574,7 @@ export default function BitChaseScreen() {
                   primary={continueUsed.current}
                 />
               )}
-              <BigBtn label="Finish" icon="flag-checkered" onPress={finish} />
+              <BigBtn label="Finish" icon="flag-checkered" onPress={finish} disabled={buyingLife} />
               <Text style={styles.ovFine}>
                 {adNote || (canBuyLife()
                   ? `Keep your level, score and cleared bits. You have ${profile.points.toLocaleString()} Play Points · ${config.maxBoughtLives - boughtLives.current} paid ${config.maxBoughtLives - boughtLives.current === 1 ? 'life' : 'lives'} left this game.`

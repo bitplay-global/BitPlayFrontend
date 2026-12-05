@@ -250,8 +250,10 @@ export default function BitRunnerScreen() {
       setReviveBusy(true);
       setReviveNote(null);
       try {
-        const d = await runnerApi.revive(userId, sid, 'points');
+        const d = await runnerApi.revive(userId, sid, 'points', revivesUsed.current + 1);
         setProfile(p => ({ ...p, points: d.totalPoints ?? p.points, powerups: { ...p.powerups, ...d.powerups } }));
+        // the run may have ended meanwhile (End run is disabled while reviving, but be safe)
+        if (phaseRef.current !== 'crashed' || session.current !== sid) { setReviveBusy(false); return; }
       } catch (e: any) {
         setReviveBusy(false);
         setReviveNote(e?.code === 'INSUFFICIENT_POINTS' ? 'Not enough Play Points to revive.' : e?.status === 409 ? 'No revives left for this run.' : 'Could not reach the server. Try again.');
@@ -443,7 +445,7 @@ export default function BitRunnerScreen() {
               primary={!canReviveAd}
             />
           )}
-          <BigBtn label="End run" icon="flag-outline" onPress={() => finishRun(false, lastResult)} />
+          <BigBtn label="End run" icon="flag-outline" onPress={() => finishRun(false, lastResult)} disabled={reviveBusy} />
           <Text style={styles.ovFine}>
             {reviveNote || (canRevivePoints && !canReviveItem
               ? `You have ${profile.points.toLocaleString()} Play Points.${canReviveAd ? ' The video is optional.' : ''}`

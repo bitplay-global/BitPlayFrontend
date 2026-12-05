@@ -238,8 +238,8 @@ export const chaseApi = {
     return call('POST', '/continue', { user_id: userId, session_id: sessionId, method: 'ad' });
   },
   /** Extra life paid with Play Points; the server charges before answering. */
-  async buyLife(userId: string, sessionId: string): Promise<{ balance: number | null }> {
-    const d: any = await call('POST', '/continue', { user_id: userId, session_id: sessionId, method: 'points' });
+  async buyLife(userId: string, sessionId: string, expect: number): Promise<{ balance: number | null }> {
+    const d: any = await call('POST', '/continue', { user_id: userId, session_id: sessionId, method: 'points', expect });
     if (d.balance != null) setPlayPointsBalance(d.balance);
     return { balance: d.balance == null ? null : num(d.balance) };
   },

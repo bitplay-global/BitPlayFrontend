@@ -186,8 +186,8 @@ export const snakeApi = {
     return call('POST', '/continue', { user_id: userId, session_id: sessionId, method });
   },
   /** Continue paid with Play Points; the server charges before answering. */
-  async buyContinue(userId: string, sessionId: string): Promise<{ balance: number | null }> {
-    const d: any = await call('POST', '/continue', { user_id: userId, session_id: sessionId, method: 'points' });
+  async buyContinue(userId: string, sessionId: string, expect: number): Promise<{ balance: number | null }> {
+    const d: any = await call('POST', '/continue', { user_id: userId, session_id: sessionId, method: 'points', expect });
     if (d.balance != null) setPlayPointsBalance(d.balance);
     return { balance: d.balance == null ? null : num(d.balance) };
   },

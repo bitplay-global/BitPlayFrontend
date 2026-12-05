@@ -201,7 +201,9 @@ const SnakeCanvas = forwardRef<SnakeHandle, Props>(function SnakeCanvas(props, r
       runOnUI(() => {
         'worklet';
         const g = game.value;
-        if (g) reviveGame(g);
+        // No safe cell to continue from (practically never): report the death
+        // again so the game-over sheet comes back instead of a frozen board.
+        if (g && !reviveGame(g)) runOnJS(emitDeath)(summarize(g));
       })();
       frame.setActive(true);
     },
