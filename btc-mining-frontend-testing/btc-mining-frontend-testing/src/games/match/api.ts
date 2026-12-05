@@ -37,7 +37,11 @@ export type EndResult = {
   duplicate: boolean;
 };
 
-export type EndBody = { score: number; movesUsed: number; won: boolean; durationMs: number };
+/** `collected`: gems of the level's collect-goal kind cleared (0 on levels without one); the server checks it. */
+export type EndBody = { score: number; movesUsed: number; won: boolean; durationMs: number; collected: number };
+
+export type LbRow = { rank: number; name: string; stars: number; level: number };
+export type LbMe = { rank: number; stars: number; level: number } | null;
 
 const TIMEOUT_MS = 10_000;
 
@@ -145,7 +149,7 @@ export const matchApi = {
   async end(userId: string, sessionId: string, r: EndBody): Promise<EndResult> {
     const d: any = await call('POST', '/end', {
       user_id: userId, session_id: sessionId,
-      score: int(r.score), movesUsed: int(r.movesUsed), won: !!r.won, durationMs: int(r.durationMs),
+      score: int(r.score), movesUsed: int(r.movesUsed), won: !!r.won, durationMs: int(r.durationMs), collected: int(r.collected),
       offset: new Date().getTimezoneOffset(),
     });
     if (d.balance != null) setPlayPointsBalance(d.balance);
@@ -161,6 +165,15 @@ export const matchApi = {
         : null,
       duplicate: !!d.duplicate,
     };
+  },
+  /** Players by total stars, then highest level cleared; `me` is null until the player has a star. */
+  async leaderboard(userId: string): Promise<{ rows: LbRow[]; me: LbMe }> {
+    const d: any = await call('GET', `/leaderboard?userId=${encodeURIComponent(userId)}`);
+    const rows: LbRow[] = Array.isArray(d.rows)
+      ? d.rows.filter(Boolean).map((x: any) => ({ rank: int(x.rank), name: String(x.name ?? 'Player'), stars: int(x.stars), level: int(x.level) }))
+      : [];
+    const me: LbMe = d.me && typeof d.me === 'object' ? { rank: int(d.me.rank), stars: int(d.me.stars), level: int(d.me.level) } : null;
+    return { rows, me };
   },
   async buy(userId: string, item: string) {
     const d: any = await call('POST', '/shop/buy', { user_id: userId, item });

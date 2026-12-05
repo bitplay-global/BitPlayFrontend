@@ -23,7 +23,7 @@ import { C, PointsPill } from '../games/runner/RunnerPanels';
 import { createClaimQueue } from '../games/shared/claimQueue';
 import { useInterstitial } from '../games/shared/useInterstitial';
 import MatchBoard, { MatchBoardHandle, TurnResult } from '../games/match/MatchBoard';
-import { ACCENT, BRAND_GRAD, GemStrip, HowToSheet, MatchShopTab, ShopSheet } from '../games/match/MatchPanels';
+import { ACCENT, BRAND_GRAD, GemStrip, HowToSheet, LeaderboardSheet, MatchShopTab, ShopSheet } from '../games/match/MatchPanels';
 import { EMPTY_PROFILE, EndResult, MatchProfile, matchApi } from '../games/match/api';
 import {
   BOOSTER_INFO, COLS, DEFAULT_CONFIG, EXTRA_MOVES, INTERSTITIAL_EVERY_GAMES, INTERSTITIAL_MIN_GAP_MS, LevelDef, MATCH_REWARD_LABEL,
@@ -82,7 +82,7 @@ export default function BitMatchScreen() {
   vibRef.current = vibration;
   const toggleVibration = () => setVibration(v => { try { saveObjectToStorage(SETTINGS_KEY, { vibration: !v }); } catch { /* memory only */ } return !v; });
 
-  const [sheet, setSheet] = useState<'shop' | 'how' | null>(null);
+  const [sheet, setSheet] = useState<'shop' | 'how' | 'board' | null>(null);
   const [shopTab, setShopTab] = useState<MatchShopTab | undefined>(undefined);
   const [selected, setSelected] = useState(1);
 
@@ -184,7 +184,10 @@ export default function BitMatchScreen() {
       if (pendingAd) await pendingAd.catch(() => undefined);
       // what the server will accept: the level's moves + confirmed top-ups
       const allowed = d.moves + EXTRA_MOVES * ((adConfirmed.current ? 1 : 0) + bought.current);
-      const body = { score: finalScore, movesUsed: Math.min(movesUsed.current, allowed), won: didWin, durationMs: Date.now() - startedAt.current };
+      const body = {
+        score: finalScore, movesUsed: Math.min(movesUsed.current, allowed), won: didWin,
+        durationMs: Date.now() - startedAt.current, collected: d.collect ? collectedRef.current : 0,
+      };
       return matchApi.end(userId, sid, body);
     })
       .then(r => {
@@ -552,8 +555,8 @@ export default function BitMatchScreen() {
           </TouchableOpacity>
           <View style={s.menuRow}>
             <MenuBtn icon="storefront-outline" label="Shop" onPress={() => { setShopTab(undefined); setSheet('shop'); }} />
+            <MenuBtn icon="podium" label="Leaderboard" onPress={() => setSheet('board')} />
             <MenuBtn icon="help-circle-outline" label="How to play" onPress={() => setSheet('how')} />
-            <MenuBtn icon={vibration ? 'vibrate' : 'vibrate-off'} label={vibration ? 'Vibration on' : 'Vibration off'} onPress={toggleVibration} />
           </View>
         </LinearGradient>
       )}
@@ -620,6 +623,7 @@ export default function BitMatchScreen() {
 
       <ShopSheet visible={sheet === 'shop'} onClose={() => setSheet(null)} config={config} profile={profile} userId={userId} onProfile={setProfile} initialTab={shopTab} />
       <HowToSheet visible={sheet === 'how'} onClose={() => setSheet(null)} theme={profile.equipped.theme} />
+      <LeaderboardSheet visible={sheet === 'board'} onClose={() => setSheet(null)} userId={userId} />
     </View>
   );
 }

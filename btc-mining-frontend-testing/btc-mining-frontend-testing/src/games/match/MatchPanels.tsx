@@ -4,7 +4,7 @@ import { Canvas, Picture, Skia, matchFont } from '@shopify/react-native-skia';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { C, PointsPill } from '../runner/RunnerPanels';
 import { BOOSTER_INFO, EXTRA_MOVES, GEM_NAMES, MatchConfig, SP_BOMB, SP_NONE, SP_PRISM, SP_ROW, themeOf } from './config';
-import { MatchProfile, matchApi } from './api';
+import { LbMe, LbRow, MatchProfile, matchApi } from './api';
 import { drawGem } from './MatchBoard';
 
 export const ACCENT = '#22D3EE';
@@ -161,6 +161,49 @@ export function ShopSheet({ visible, onClose, config, profile, userId, onProfile
   );
 }
 
+/** Players ranked by total stars (then highest level). Names are first name + initial, never emails. */
+export function LeaderboardSheet({ visible, onClose, userId }: { visible: boolean; onClose: () => void; userId: string }) {
+  const [rows, setRows] = useState<LbRow[] | null>(null);
+  const [me, setMe] = useState<LbMe>(null);
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    if (!visible) return;
+    let live = true;
+    setRows(null); setErr(false); setMe(null);
+    matchApi.leaderboard(userId)
+      .then(d => { if (live) { setRows(d.rows); setMe(d.me); } })
+      .catch(() => { if (live) { setErr(true); setRows([]); } });
+    return () => { live = false; };
+  }, [visible, userId]);
+  return (
+    <Sheet visible={visible} title="Leaderboard" onClose={onClose}>
+      <Text style={s.lbSub}>Ranked by total stars, then highest level</Text>
+      {me && (
+        <View style={[s.lbRow, s.lbMe]}>
+          <Text style={s.lbRank}>#{me.rank}</Text>
+          <Text style={[s.lbName, { color: ACCENT }]}>You</Text>
+          <Text style={s.lbLvl}>Lv {me.level}</Text>
+          <Text style={s.lbStars}><Icon name="star" size={14} color={C.gold} /> {me.stars}</Text>
+        </View>
+      )}
+      {rows === null ? <ActivityIndicator color={ACCENT} style={{ marginTop: 24 }} /> : (
+        <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+          {err && <Text style={s.fine}>Could not load the leaderboard. Check your connection.</Text>}
+          {!err && rows.length === 0 && <Text style={s.fine}>No one has cleared a level yet. Be the first!</Text>}
+          {rows.map(r => (
+            <View key={r.rank} style={s.lbRow}>
+              <Text style={[s.lbRank, r.rank <= 3 && { color: C.gold }]}>{r.rank}</Text>
+              <Text style={s.lbName} numberOfLines={1}>{r.name}</Text>
+              <Text style={s.lbLvl}>Lv {r.level}</Text>
+              <Text style={s.lbStars}><Icon name="star" size={14} color={C.gold} /> {r.stars}</Text>
+            </View>
+          ))}
+        </ScrollView>
+      )}
+    </Sheet>
+  );
+}
+
 export function HowToSheet({ visible, onClose, theme }: { visible: boolean; onClose: () => void; theme: string }) {
   const Line = ({ children, art }: { children: React.ReactNode; art: React.ReactNode }) => (
     <View style={s.howRow}><View style={s.howArt}>{art}</View><Text style={s.howTxt}>{children}</Text></View>
@@ -203,6 +246,13 @@ const s = StyleSheet.create({
   btnSmTxt: { color: C.dim, fontWeight: '800' },
   btnSmTxtDark: { color: '#0B1020', fontWeight: '800' },
   fine: { color: C.dim, fontSize: 12, textAlign: 'center', marginTop: 10, lineHeight: 17 },
+  lbSub: { color: C.dim, fontSize: 12, marginBottom: 10 },
+  lbRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 1, borderColor: C.line },
+  lbMe: { backgroundColor: C.cardHi, borderRadius: 12, borderBottomWidth: 0, marginBottom: 8 },
+  lbRank: { color: '#fff', fontWeight: '900', width: 40 },
+  lbName: { color: '#fff', fontWeight: '700', flex: 1 },
+  lbLvl: { color: C.dim, fontSize: 12, width: 50, textAlign: 'right' },
+  lbStars: { color: '#fff', fontWeight: '800', width: 64, textAlign: 'right' },
   howRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
   howArt: { width: 80, alignItems: 'center' },
   howTxt: { color: C.text, flex: 1, fontSize: 14, lineHeight: 20 },
