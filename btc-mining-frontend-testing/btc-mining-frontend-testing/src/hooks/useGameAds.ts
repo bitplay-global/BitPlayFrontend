@@ -2,47 +2,43 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { useRewardedVideoAd } from '../services/googleAds';
 import { useAdConfig } from '../providers/AdConfigProvider';
-import { useHashPower } from '../stores/HashPowerStore';
 import { useAuth } from '../auth/AuthProvider';
-import { GAME_AD_REWARD_GH, grantGameAdReward } from '../utils/hashpowerReward';
+import { GAME_AD_REWARD_GH } from '../utils/hashpowerReward';
+import { toPoints } from '../config/playPoints';
+import { claimGamePoints } from '../services/playPoints';
+
+/** Earn-ad reward in Play Points (the old 5 GH/s at 10 points per GH/s). */
+export const GAME_AD_REWARD_POINTS = toPoints(GAME_AD_REWARD_GH);
 
 /**
  * Shared rewarded-ad hook for all mini-games.
  *
- * - Earn ad: user watches a full ad → receives GAME_AD_REWARD_GH (5) GH/s
+ * - Earn ad: user watches a full ad → receives GAME_AD_REWARD_POINTS (50)
+ *   Play Points via POST /api/games/claim. Games never pay GH/s.
  * - Retry ad: user watches a full ad → onReset() is called so game restarts
  *
  * If the ad isn't loaded yet when the user taps, we queue the request and
  * auto-show it the moment it finishes loading — no blocking Alert.
  */
-export function useGameAds(onReset: () => void) {
+export function useGameAds(onReset: () => void, gameName = 'game') {
   const { user } = useAuth();
-  const { addHashPower, setHashPower } = useHashPower();
   const { ads } = useAdConfig();
-  const [ghEarned, setGhEarned] = useState(0);
+  const [pointsEarned, setPointsEarned] = useState(0);
 
   // Pending-show flags: set when user taps before ad is ready
   const pendingEarnRef = useRef(false);
   const pendingRetryRef = useRef(false);
 
-  // --- Earn ad (grants 5 GH/s) ---
+  // --- Earn ad (grants Play Points) ---
   const earnedRef = useRef(false);
 
   const onEarnReward = useCallback(async () => {
     earnedRef.current = true;
-    const uid = user?.userId ? String(user.userId) : user?.id ? String(user.id) : '';
-    if (uid) {
-      const newHp = await grantGameAdReward(uid);
-      if (newHp > 0) {
-        setHashPower(newHp);
-      } else {
-        addHashPower(GAME_AD_REWARD_GH);
-      }
-    } else {
-      addHashPower(GAME_AD_REWARD_GH);
-    }
-    setGhEarned(g => g + GAME_AD_REWARD_GH);
-  }, [user, addHashPower, setHashPower]);
+    const uid = user?.id ? String(user.id) : '';
+    if (!uid) return;
+    const r = await claimGamePoints({ userId: uid, game: gameName, points: GAME_AD_REWARD_POINTS });
+    if (r.ok && r.granted > 0) setPointsEarned(p => p + r.granted);
+  }, [user, gameName]);
 
   const onEarnClosed = useCallback(() => {
     earnedRef.current = false;
@@ -92,7 +88,7 @@ export function useGameAds(onReset: () => void) {
     retryAdLoaded,
     retryAdLoading,
     retryAdPending: pendingRetryRef,
-    ghEarned,
-    rewardGh: GAME_AD_REWARD_GH,
+    pointsEarned,
+    rewardPoints: GAME_AD_REWARD_POINTS,
   };
 }

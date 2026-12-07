@@ -12,8 +12,8 @@ export interface GameAdsHook {
   retryAdLoaded: boolean;
   retryAdLoading: boolean;
   retryAdPending?: MutableRefObject<boolean>;
-  ghEarned: number;
-  rewardGh: number;
+  pointsEarned: number;
+  rewardPoints: number;
 }
 
 interface Props {
@@ -29,8 +29,10 @@ interface Props {
   retryAdLoaded?: boolean;
   retryAdLoading?: boolean;
   retryAdPending?: MutableRefObject<boolean>;
-  ghEarned?: number;
-  rewardGh?: number;
+  /** Play Points earned this session. */
+  pointsEarned?: number;
+  /** Play Points one earn-ad pays. */
+  rewardPoints?: number;
 }
 
 const GameAdButtons = React.memo(function GameAdButtons(props: Props) {
@@ -48,15 +50,15 @@ const GameAdButtons = React.memo(function GameAdButtons(props: Props) {
   const retryLoading  = props.retryAdLoading  ?? gameAds?.retryAdLoading ?? false;
   const retryPending  = props.retryAdPending  ?? gameAds?.retryAdPending;
   const freeCb        = onFreePlay ?? (() => {});
-  const earned        = props.ghEarned  ?? gameAds?.ghEarned  ?? 0;
-  const reward        = props.rewardGh  ?? gameAds?.rewardGh  ?? 5;
+  const earned        = props.pointsEarned  ?? gameAds?.pointsEarned  ?? 0;
+  const reward        = props.rewardPoints  ?? gameAds?.rewardPoints  ?? 50;
 
   return (
     <View style={s.wrap}>
       {earned > 0 && (
         <View style={s.earnedBadge}>
           <MaterialCommunityIcons name="lightning-bolt" size={14} color="#4ade80" />
-          <Text style={s.earnedTxt}>+{earned} GH/s earned this session!</Text>
+          <Text style={s.earnedTxt}>+{earned} Play Points earned this session!</Text>
         </View>
       )}
 
@@ -73,7 +75,7 @@ const GameAdButtons = React.memo(function GameAdButtons(props: Props) {
                 <Text style={[s.btnLabel, { color: '#64748b' }]}>
                   {earnPending?.current ? 'Ad queued — launching soon…' : 'Preparing ad…'}
                 </Text>
-                <Text style={[s.btnSub, { color: '#475569' }]}>Tap again once ready to earn {reward} GH/s</Text>
+                <Text style={[s.btnSub, { color: '#475569' }]}>Tap again once ready to earn {reward} Play Points</Text>
               </View>
             </>
           ) : (
@@ -83,7 +85,7 @@ const GameAdButtons = React.memo(function GameAdButtons(props: Props) {
               </View>
               <View style={s.btnTextWrap}>
                 <Text style={[s.btnLabel, { color: earnLoaded ? '#0f172a' : '#64748b' }]}>Watch Ad → Earn</Text>
-                <Text style={[s.btnSub, { color: earnLoaded ? '#0c4a6e' : '#475569' }]}>{reward} GH/s added to mining</Text>
+                <Text style={[s.btnSub, { color: earnLoaded ? '#0c4a6e' : '#475569' }]}>{reward} Play Points</Text>
               </View>
               <View style={[s.ghBadge, { backgroundColor: earnLoaded ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.05)' }]}>
                 <Text style={[s.ghBadgeTxt, { color: earnLoaded ? '#0f172a' : '#475569' }]}>+{reward}</Text>

@@ -13,7 +13,8 @@ type Props = {
   totalPairs: number;
   timeUsed: number;
   bestCombo: number;
-  rewardGh: number;
+  /** Win prize in Play Points. */
+  rewardPoints: number;
   compact: boolean;
   /** Shown only when won && !claimed. */
   claimLabel: string;
@@ -40,7 +41,7 @@ export function MemoryResultPanel(p: Props) {
   const left = p.totalPairs - p.matches;
   const title = p.won ? 'Perfect Memory!' : "Time's Up!";
   const sub = p.won
-    ? (p.claimed ? 'Reward added to your mining power.' : `All ${p.totalPairs} pairs matched! Claim your +${p.rewardGh} GH/s boost.`)
+    ? (p.claimed ? p.claimedLabel : `All ${p.totalPairs} pairs matched! Claim your +${p.rewardPoints} Play Points.`)
     : p.matches >= p.totalPairs - 2
       ? `So close! Only ${left} pair${left === 1 ? '' : 's'} left — you've got this.`
       : p.matches > 0

@@ -30,7 +30,7 @@ export type BannerAdSlotProps = {
  * older screens already do. The existing four screens keep their own inline
  * copies for now; this is additive and changes nothing about them.
  */
-export function BannerAdSlot({ unitId, size = BannerAdSize.ADAPTIVE_BANNER }: BannerAdSlotProps) {
+export function BannerAdSlot({ unitId, size = BannerAdSize.ANCHORED_ADAPTIVE_BANNER }: BannerAdSlotProps) {
   const [showFallback, setShowFallback] = useState(false);
 
   // Swap back to a real ad request after a cool-off, so a slot that fell back

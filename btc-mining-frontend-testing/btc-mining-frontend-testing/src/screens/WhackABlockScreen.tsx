@@ -5,8 +5,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const GRID = 3;
@@ -98,7 +99,7 @@ export default function WhackABlockScreen() {
           setActive(null);
           const gh = ghForHits(hitsRef.current);
           setWonGh(gh);
-          reward.setPendingWin(gh);
+          reward.setPendingWin(toPoints(gh));
           setPhase('done');
           return 0;
         }
@@ -143,7 +144,7 @@ export default function WhackABlockScreen() {
             </View>
             <View style={s.hudChip}>
               <Text style={s.hudLabel}>WORTH</Text>
-              <Text style={s.hudVal}>{hits === 0 ? '—' : `${ghForHits(hits)} GH`}</Text>
+              <Text style={s.hudVal}>{hits === 0 ? '—' : `${toPoints(ghForHits(hits))} pts`}</Text>
             </View>
           </View>
 
@@ -175,8 +176,8 @@ export default function WhackABlockScreen() {
 
           {phase === 'done' && (
             <WinPanel
-              title={`${hits} hits — +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`${hits} hits — +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -185,7 +186,7 @@ export default function WhackABlockScreen() {
             />
           )}
 
-          <Text style={s.footer}>Blocks speed up as you score · 16+ hits pays the full 5 GH/s</Text>
+          <Text style={s.footer}>Blocks speed up as you score · 16+ hits pays the full 50 pts</Text>
         </>
       )}
     </GameScreenWrapper>

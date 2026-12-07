@@ -1914,7 +1914,7 @@ const Page: React.FC = () => {
               )}
               {/* {stockGameBonus > 0 && (
                 <Text style={styles.stockGameBonusLabel} numberOfLines={2}>
-                  +{stockGameBonus.toFixed(1)} GH/s total bonus from all games
+                  +{stockGameBonus.toFixed(1)} GH/s game bonus earned before games switched to Play Points
                 </Text>
               )} */}
             </View>
@@ -2729,7 +2729,7 @@ const Page: React.FC = () => {
           ) : (
             <BannerAdWithGamFallback
               primaryUnitId={ads.homeBannerId ?? DEFAULT_ADMOB_BANNER_ID}
-              size={BannerAdSize.ADAPTIVE_BANNER}
+              size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
               onAdFailedToLoad={(error) => {
                 console.warn('[HomeScreen] Banner ad failed to load:', error);
               }}

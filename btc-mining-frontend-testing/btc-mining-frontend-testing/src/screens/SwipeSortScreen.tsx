@@ -5,8 +5,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const ROUND_SECONDS = 25;
@@ -117,7 +118,7 @@ export default function SwipeSortScreen() {
     pan.setValue({ x: 0, y: 0 });
     const gh = ghForCorrect(correctRef.current);
     setWonGh(gh);
-    reward.setPendingWin(gh);
+    reward.setPendingWin(toPoints(gh));
     setPhase('done');
   }, [pan, reward, stopTick]);
 
@@ -285,8 +286,8 @@ export default function SwipeSortScreen() {
 
           {phase === 'done' && (
             <WinPanel
-              title={`${correct}/${CARDS_PER_ROUND} correct — +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`${correct}/${CARDS_PER_ROUND} correct — +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -295,7 +296,7 @@ export default function SwipeSortScreen() {
             />
           )}
 
-          <Text style={s.footer}>All {CARDS_PER_ROUND} correct pays the full 5 GH/s · every run pays something</Text>
+          <Text style={s.footer}>All {CARDS_PER_ROUND} correct pays the full 50 pts · every run pays something</Text>
         </>
       )}
     </GameScreenWrapper>

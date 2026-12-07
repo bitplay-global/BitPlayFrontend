@@ -6,8 +6,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 type Move = 'rock' | 'paper' | 'scissors';
@@ -67,7 +68,7 @@ export default function RockPaperScissorsScreen() {
     } else if (BEATS[move] === house) {
       const gh = pickGh();
       setWonGh(gh);
-      reward.setPendingWin(gh);
+      reward.setPendingWin(toPoints(gh));
       setPhase('win');
     } else {
       setPhase('lose');
@@ -85,7 +86,7 @@ export default function RockPaperScissorsScreen() {
       gradientColors={['#0A0716', '#140B22', '#1B0E2B']}
       scrollable
     >
-      <Text style={s.subtitle}>Beat the house to win GH/s</Text>
+      <Text style={s.subtitle}>Beat the house to win Play Points</Text>
 
       {reward.isMiningActive === false ? (
         <MiningLockCard gameName="Rock Paper Scissors" onPress={() => navigation.goBack()} />
@@ -122,8 +123,8 @@ export default function RockPaperScissorsScreen() {
 
           {phase === 'win' && (
             <WinPanel
-              title={`You Won +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`You Won +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -153,7 +154,7 @@ export default function RockPaperScissorsScreen() {
             />
           )}
 
-          <Text style={s.footer}>1-5 GH/s per win · watch a video to play again</Text>
+          <Text style={s.footer}>10-50 pts per win · watch a video to play again</Text>
         </>
       )}
     </GameScreenWrapper>

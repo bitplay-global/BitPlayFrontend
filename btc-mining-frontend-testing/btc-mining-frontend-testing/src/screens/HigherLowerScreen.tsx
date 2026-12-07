@@ -5,8 +5,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const SUITS = ['♠', '♥', '♦', '♣'] as const;
@@ -21,7 +22,7 @@ function drawCard(): Card {
   return { rank: RANKS[i], value: i + 2, suit, red: suit === '♥' || suit === '♦' };
 }
 
-/** Same weighted skew the other games use: small wins common, 5 GH/s rare. */
+/** Same weighted skew the other games use: small wins common, 50 pts rare. */
 const GH_WEIGHTS = [
   { gh: 1, weight: 20 }, { gh: 2, weight: 12 }, { gh: 3, weight: 7 },
   { gh: 4, weight: 4 }, { gh: 5, weight: 2 },
@@ -85,7 +86,7 @@ export default function HigherLowerScreen() {
     if (won) {
       const gh = pickGh();
       setWonGh(gh);
-      reward.setPendingWin(gh);
+      reward.setPendingWin(toPoints(gh));
       setPhase('revealed_win');
     } else {
       setPhase('revealed_lose');
@@ -136,8 +137,8 @@ export default function HigherLowerScreen() {
 
           {phase === 'revealed_win' && (
             <WinPanel
-              title={`You Won +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`You Won +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -156,7 +157,7 @@ export default function HigherLowerScreen() {
             />
           )}
 
-          <Text style={s.footer}>1-5 GH/s per win · watch a video to redeem</Text>
+          <Text style={s.footer}>10-50 pts per win · watch a video to redeem</Text>
         </>
       )}
     </GameScreenWrapper>

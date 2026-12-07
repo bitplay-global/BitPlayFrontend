@@ -9,6 +9,10 @@ type AdConfig = {
   homeBannerId: string | null;
   gamRewardedVideoId: string | null;
   gamHomeBannerId: string | null;
+  /** AdMob interstitial unit for natural breaks (Bit Runner stage breaks). Null = none served. */
+  interstitialId?: string | null;
+  /** Fallback interstitial unit, tried when the AdMob unit has no fill. */
+  gamInterstitialId?: string | null;
   /** Free retries after a lost game round before a video (services/gameRetryCredits.ts). Null = app default. */
   gameFreeRetries?: number | null;
 };
@@ -59,6 +63,8 @@ export const AdConfigProvider = ({ children }: { children: React.ReactNode }) =>
         let homeBannerId: string | null = null;
         let gamRewardedVideoId: string | null = null;
         let gamHomeBannerId: string | null = null;
+        let interstitialId: string | null = null;
+        let gamInterstitialId: string | null = null;
 
         if (data.success && data.ads) {
           const platformAds = Platform.OS === 'android' ? data.ads.android : data.ads.ios;
@@ -69,6 +75,8 @@ export const AdConfigProvider = ({ children }: { children: React.ReactNode }) =>
             homeBannerId = platformAds.homeBannerId ?? null;
             gamRewardedVideoId = platformAds.gamRewardedVideoId ?? null;
             gamHomeBannerId = platformAds.gamHomeBannerId ?? null;
+            interstitialId = platformAds.interstitialId ?? null;
+            gamInterstitialId = platformAds.gamInterstitialId ?? null;
           }
         }
 
@@ -77,6 +85,8 @@ export const AdConfigProvider = ({ children }: { children: React.ReactNode }) =>
           homeBannerId,
           gamRewardedVideoId,
           gamHomeBannerId,
+          interstitialId,
+          gamInterstitialId,
           gameFreeRetries: typeof data?.gameFreeRetries === 'number' ? data.gameFreeRetries : null,
         };
         setAds(nextAds);

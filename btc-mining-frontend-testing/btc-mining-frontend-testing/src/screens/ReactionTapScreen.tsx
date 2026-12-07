@@ -5,8 +5,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const MIN_WAIT_MS = 1500;
@@ -75,7 +76,7 @@ export default function ReactionTapScreen() {
       const gh = ghForMs(elapsed);
       setMs(elapsed);
       setWonGh(gh);
-      reward.setPendingWin(gh);
+      reward.setPendingWin(toPoints(gh));
       setPhase('win');
     }
   };
@@ -125,8 +126,8 @@ export default function ReactionTapScreen() {
 
           {phase === 'win' && (
             <WinPanel
-              title={`${ms} ms — +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`${ms} ms — +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -146,7 +147,7 @@ export default function ReactionTapScreen() {
             />
           )}
 
-          <Text style={s.footer}>Under 260 ms pays the full 5 GH/s</Text>
+          <Text style={s.footer}>Under 260 ms pays the full 50 pts</Text>
         </>
       )}
     </GameScreenWrapper>

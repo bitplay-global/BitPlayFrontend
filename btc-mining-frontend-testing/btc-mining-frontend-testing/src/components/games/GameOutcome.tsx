@@ -36,9 +36,11 @@ export function ClaimedBanner({ text }: { text: string }) {
 }
 
 export function WinPanel({
-  title, body, gh, crediting, adLoading, adLoaded, onClaim, onSkip,
+  title, body, points, crediting, adLoading, adLoaded, onClaim, onSkip,
 }: {
-  title: string; body?: string; gh: number;
+  title: string; body?: string;
+  /** The win in Play Points. */
+  points: number;
   crediting: boolean; adLoading: boolean; adLoaded: boolean; onClaim: () => void;
   /** Decline the optional video and play on (AdMob "user choice"). */
   onSkip?: () => void;
@@ -49,7 +51,7 @@ export function WinPanel({
         <View style={s.cardInner}>
           <Icon name="cash-multiple" size={34} color="#FBBF24" />
           <Text style={s.title}>{title}</Text>
-          <Text style={s.body}>{body ?? `Optional: watch a short video to add +${gh} GH/s to your mining power.`}</Text>
+          <Text style={s.body}>{body ?? `Optional: watch a short video to collect +${points} Play Points.`}</Text>
           <TouchableOpacity style={s.btn} onPress={onClaim} disabled={crediting} activeOpacity={0.88}>
             <LinearGradient colors={['#FBBF24', '#D97706']} style={s.btnGrad}>
               <View style={s.btnInner}>
@@ -58,7 +60,7 @@ export function WinPanel({
                 ) : (
                   <>
                     <Icon name="play-circle" size={20} color="#1C1917" />
-                    <Text style={s.btnTxtDark} numberOfLines={1}>Watch Ad → +{gh} GH/s</Text>
+                    <Text style={s.btnTxtDark} numberOfLines={1}>Watch Ad → +{points} Play Points</Text>
                   </>
                 )}
               </View>

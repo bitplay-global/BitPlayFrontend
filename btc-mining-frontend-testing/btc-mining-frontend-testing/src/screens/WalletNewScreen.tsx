@@ -244,7 +244,7 @@ const WalletNewScreen = () => {
           ScrollView so it renders reliably and never scrolls away. */}
       {BANNER_ADS_ENABLED && (
         <View style={styles.bannerTop}>
-          <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ADAPTIVE_BANNER} />
+          <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER} />
         </View>
       )}
 
@@ -303,7 +303,7 @@ const WalletNewScreen = () => {
           measured height via onLayout. */}
       {BANNER_ADS_ENABLED && (
         <View style={styles.bottomBannerWrap} onLayout={onBottomBarLayout}>
-          <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ADAPTIVE_BANNER} />
+          <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER} />
         </View>
       )}
 

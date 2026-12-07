@@ -113,7 +113,7 @@ export default function GameScreenWrapper({
         {/* Bottom banner ad pinned above safe area */}
         {BANNER_ADS_ENABLED && (
           <View style={[styles.bannerWrap, { paddingBottom: insets.bottom || 8 }]}>
-            <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ADAPTIVE_BANNER} />
+            <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER} />
           </View>
         )}
       </SafeAreaView>

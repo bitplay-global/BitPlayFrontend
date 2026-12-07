@@ -697,7 +697,7 @@ const StoreScreen = () => {
           scrolls away. */}
       {BANNER_ADS_ENABLED && (
         <View style={styles.bannerTop}>
-          <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ADAPTIVE_BANNER} />
+          <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER} />
         </View>
       )}
 
@@ -912,7 +912,7 @@ const StoreScreen = () => {
           covering the Mint button when a plan is selected. */}
       {BANNER_ADS_ENABLED && (
         <View style={styles.bottomBannerWrap}>
-          <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ADAPTIVE_BANNER} />
+          <BannerAdSlot unitId={bannerUnitId} size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER} />
         </View>
       )}
     </View>

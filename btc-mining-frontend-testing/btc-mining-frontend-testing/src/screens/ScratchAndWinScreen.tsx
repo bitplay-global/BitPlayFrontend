@@ -13,6 +13,8 @@ import Svg, { Defs, Mask, Rect, Path } from 'react-native-svg';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { RootStackParamList } from '../components/types';
 import { useHashPower } from '../stores/HashPowerStore';
+import { toPoints } from '../config/playPoints';
+import { claimGamePoints, claimBannerText } from '../services/playPoints';
 import { useAuth } from '../auth/AuthProvider';
 import { useRewardedVideoAd } from '../services/googleAds';
 import { useAdConfig } from '../providers/AdConfigProvider';
@@ -23,26 +25,26 @@ type Nav = StackNavigationProp<RootStackParamList, 'ScratchAndWin'>;
 
 export interface ScratchOutcome {
   key: string;
-  /** Gh/s credited when redeemed. 0 == "Better Luck Next Time". */
+  /** Reward on the old GH scale; paid as toPoints(gh) Play Points. 0 == "Better Luck Next Time". */
   gh: number;
   label: string;
   weight: number;
 }
 
 /**
- * ~55% loss rate, skewed toward small wins with rare 4-5 GH/s -- same weighted
+ * ~55% loss rate, skewed toward small wins with rare 40-50 pt -- same weighted
  * shape/philosophy as SpinAndWinScreen's SLICES, tuned to this game's own scale.
  */
 export const SCRATCH_OUTCOMES: ScratchOutcome[] = [
   { key: 'lose', gh: 0, label: 'Better Luck Next Time', weight: 55 },
-  { key: 'gh1', gh: 1, label: '1 GH/s', weight: 20 },
-  { key: 'gh2', gh: 2, label: '2 GH/s', weight: 12 },
-  { key: 'gh3', gh: 3, label: '3 GH/s', weight: 7 },
-  { key: 'gh4', gh: 4, label: '4 GH/s', weight: 4 },
-  { key: 'gh5', gh: 5, label: '5 GH/s', weight: 2 },
+  { key: 'gh1', gh: 1, label: '10 Play Points', weight: 20 },
+  { key: 'gh2', gh: 2, label: '20 Play Points', weight: 12 },
+  { key: 'gh3', gh: 3, label: '30 Play Points', weight: 7 },
+  { key: 'gh4', gh: 4, label: '40 Play Points', weight: 4 },
+  { key: 'gh5', gh: 5, label: '50 Play Points', weight: 2 },
 ];
 
-/** Max possible payout -- consumed by GameZoneScreen for its "Up to X GH/s" label. */
+/** Max possible payout -- consumed by GameZoneScreen for its "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = Math.max(...SCRATCH_OUTCOMES.filter(o => o.gh > 0).map(o => o.gh));
 
 function pickWeightedOutcome(): ScratchOutcome {
@@ -66,10 +68,7 @@ const REVEAL_THRESHOLD = CARD_W * 2.4;
 export default function ScratchAndWinScreen() {
   const navigation = useNavigation<Nav>();
   const { user } = useAuth();
-  const {
-    addHashPower,
-    isMiningActive: storeMiningActive,
-  } = useHashPower();
+  const { isMiningActive: storeMiningActive } = useHashPower();
   const { ads } = useAdConfig();
 
   // Same mining-active gate SpinAndWinScreen uses: local mirror of the store
@@ -181,33 +180,19 @@ export default function ScratchAndWinScreen() {
     }),
   ).current;
 
-  // --- Win claim: watch ad -> credit GH/s (never before, never twice) ---
+  // --- Win claim: watch ad -> credit Play Points (never before, never twice) ---
   const onClaimAdReward = useCallback(async () => {
     claimEarnedRef.current = true;
     const gh = pendingWinGh.current;
     if (gh == null || !user?.id) return;
     pendingWinGh.current = null; // guard against a double EARNED_REWARD fire
     setCrediting(true);
-    // Credit the shared HashPowerStore immediately, client-side -- the same
-    // addHashPower() call Store.tsx's purchase flow uses ("Update hashPower
-    // store so HomeScreen also reflects the change instantly"). The backend
-    // POST below is a best-effort server-side record of the reward; its
-    // response is intentionally never used to overwrite hashPower here, since
-    // a read-after-write that hasn't caught up yet would otherwise show a
-    // stale pre-increment number back on Home.
-    addHashPower(gh);
-    try {
-      await fetch(get_data_uri('USERMININGDETAILS'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: user.id, hashpower: gh, offset: new Date().getTimezoneOffset(), game: 'Scratch & Win' }),
-      });
-    } catch {
-      // Local credit above already stands; the backend record is best-effort.
-    }
+    // Games pay Play Points, never mining power. The server is authoritative
+    // (it caps daily); the banner shows what it actually granted.
+    const result = await claimGamePoints({ userId: String(user.id), game: 'Scratch & Win', points: toPoints(gh) });
     setCrediting(false);
-    setClaimedBanner(`+${gh} GH/s is now in your mining power.`);
-  }, [user?.id, addHashPower]);
+    setClaimedBanner(claimBannerText(result));
+  }, [user?.id]);
 
   // Losses retry for free a few times before one needs a video (services/gameRetryCredits.ts).
   const freeRetry = useFreeRetries('Scratch & Win');
@@ -298,7 +283,7 @@ export default function ScratchAndWinScreen() {
               {currentOutcome.gh > 0 ? (
                 <>
                   <Icon name="cash-multiple" size={38} color="#FBBF24" />
-                  <Text style={s.resultAmount}>+{currentOutcome.gh} GH/s</Text>
+                  <Text style={s.resultAmount}>+{toPoints(currentOutcome.gh)} Play Points</Text>
                 </>
               ) : (
                 <>
@@ -345,8 +330,8 @@ export default function ScratchAndWinScreen() {
             <View style={s.outcomeCard}>
               <LinearGradient colors={['#2D1B4E', '#1A0F2E']} style={s.outcomeGradient}>
                 <View style={s.outcomeInner}>
-                  <Text style={s.outcomeTitle}>You Won +{currentOutcome.gh} GH/s!</Text>
-                  <Text style={s.outcomeBody}>Optional: watch a short video to add it to your mining power.</Text>
+                  <Text style={s.outcomeTitle}>You Won +{toPoints(currentOutcome.gh)} Play Points!</Text>
+                  <Text style={s.outcomeBody}>Optional: watch a short video to collect your Play Points.</Text>
                   <TouchableOpacity style={s.adBtn} onPress={openClaimAd} disabled={crediting}>
                     <LinearGradient colors={['#FBBF24', '#D97706']} style={s.adBtnGrad}>
                       <View style={s.adBtnInner}>
@@ -395,8 +380,8 @@ export default function ScratchAndWinScreen() {
             </View>
           )}
 
-          <Text style={s.footerHint}>1-5 GH/s per win · optional video to redeem · retries are free</Text>
-          <GameRulesNote game="Scratch & Win" prizes="1, 2, 3, 4 or 5 GH/s, or no prize" />
+          <Text style={s.footerHint}>10-50 pts per win · optional video to redeem · retries are free</Text>
+          <GameRulesNote game="Scratch & Win" prizes="10, 20, 30, 40 or 50 Play Points, or no prize" />
         </>
       )}
     </GameScreenWrapper>

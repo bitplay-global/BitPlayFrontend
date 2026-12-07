@@ -4,8 +4,9 @@ import { useNavigation } from '@react-navigation/native';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const COUNT = 12;               // tap 1 -> 12
@@ -96,7 +97,7 @@ export default function NumberRushScreen() {
       stopTimers();
       const gh = ghForRemaining(seconds);
       setWonGh(gh);
-      reward.setPendingWin(gh);
+      reward.setPendingWin(toPoints(gh));
       setNext(n + 1);
       setPhase('win');
       return;
@@ -159,8 +160,8 @@ export default function NumberRushScreen() {
 
           {phase === 'win' && (
             <WinPanel
-              title={`Cleared with ${seconds}s left — +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`Cleared with ${seconds}s left — +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -180,7 +181,7 @@ export default function NumberRushScreen() {
             />
           )}
 
-          <Text style={s.footer}>Finish with 12s+ to spare for the full 5 GH/s</Text>
+          <Text style={s.footer}>Finish with 12s+ to spare for the full 50 pts</Text>
         </>
       )}
     </GameScreenWrapper>

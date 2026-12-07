@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import { useHashPower } from '../stores/HashPowerStore';
 import { useAuth } from '../auth/AuthProvider';
-import { get_data_uri } from '../config/api';
+import { toPoints } from '../config/playPoints';
+import { claimGamePoints, claimBannerText } from '../services/playPoints';
 import { useRewardedVideoAd } from '../services/googleAds';
 import { useFreeRetries } from '../hooks/useFreeRetries';
 import { noteWin } from '../services/gameRetryCredits';
@@ -18,7 +18,9 @@ import { BOARD_PAD, useMemoryGridLayout } from '../components/games/memory/theme
 type TokenItem = { key: string; label: string };
 type Card = { id: string; tokenKey: string; label: string; isFlipped: boolean; isMatched: boolean };
 
+/** Max payout on the old GH scale -- GameZoneScreen shows toPoints() of it. */
 export const WIN_REWARD_GH = 5;
+const WIN_REWARD_POINTS = toPoints(WIN_REWARD_GH);
 const MEMORIZE_MS = 1500;
 const ROUND_TIME = 45;
 
@@ -53,7 +55,6 @@ function buildDeck(): Card[] {
 
 export default function MemoryCardMatchScreen() {
   const { user } = useAuth();
-  const { addHashPower, setHashPower, setPurchasedHashpowerGh } = useHashPower();
   const { ads } = useAdConfig();
 
   const [cards, setCards] = useState<Card[]>(() => buildDeck().map(c => ({ ...c, isFlipped: true })));
@@ -64,6 +65,7 @@ export default function MemoryCardMatchScreen() {
   const [memorize, setMemorize] = useState(true);
   const [won, setWon] = useState(false);
   const [claimed, setClaimed] = useState(false);
+  const [claimedText, setClaimedText] = useState('');
   const [claiming, setClaiming] = useState(false);
   const [round, setRound] = useState(1);
   const [matches, setMatches] = useState(0);
@@ -159,23 +161,10 @@ export default function MemoryCardMatchScreen() {
   const claimReward = async () => {
     if (!won || claimed || claiming) return;
     setClaiming(true);
-    try {
-      // `user.userId` is never set anywhere in the app, so this always sent
-      // user_id: undefined -- JSON.stringify drops the key entirely and the
-      // backend recorded nothing. The local addHashPower fallback below is why
-      // it looked like it worked. Every other game uses `user.id` (see
-      // useGameReward), which is the Mongo _id.
-      const res = await fetch(get_data_uri('USERMININGDETAILS'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: user?.id, hashpower: WIN_REWARD_GH, offset: new Date().getTimezoneOffset(), game: 'Memory Match' }),
-      });
-      const data = await res.json().catch(() => null);
-      if (data?.success && data?.mining_details) {
-        setHashPower(parseFloat(String(data.mining_details.effective_hashpower ?? 0)));
-        setPurchasedHashpowerGh(parseFloat(String(data.mining_details.purchasedHashpower ?? 0)));
-      } else { addHashPower(WIN_REWARD_GH); }
-    } catch { addHashPower(WIN_REWARD_GH); }
+    // Games pay Play Points, never mining power (services/playPoints.ts).
+    // `user.id` is the Mongo _id every game claims with.
+    const result = await claimGamePoints({ userId: String(user?.id ?? ''), game: 'Memory Match', points: WIN_REWARD_POINTS });
+    setClaimedText(result.ok && result.granted > 0 ? `+${result.granted} Play Points Added!` : claimBannerText(result));
     setClaimed(true); setClaiming(false);
   };
 
@@ -201,7 +190,7 @@ export default function MemoryCardMatchScreen() {
         totalPairs={TOKENS.length}
         round={round}
         combo={combo}
-        rewardGh={WIN_REWARD_GH}
+        rewardPoints={WIN_REWARD_POINTS}
       />
 
       {/* Board */}
@@ -243,10 +232,10 @@ export default function MemoryCardMatchScreen() {
             totalPairs={TOKENS.length}
             timeUsed={ROUND_TIME - timer}
             bestCombo={bestCombo}
-            rewardGh={WIN_REWARD_GH}
+            rewardPoints={WIN_REWARD_POINTS}
             compact={layout.compact}
-            claimLabel={`▶ Watch Ad → Earn +${WIN_REWARD_GH} GH/s`}
-            claimedLabel={`+${WIN_REWARD_GH} GH/s Added!`}
+            claimLabel={`▶ Watch Ad → Earn +${WIN_REWARD_POINTS} Play Points`}
+            claimedLabel={claimedText}
             onClaim={() => { if (claimLoaded) showClaim(); else { showClaim(); Alert.alert('Almost ready', 'The video is still loading. Try again in a few seconds.'); } }}
             // Play Again is always free; the reward video above is optional.
             replayFree={replayFree}

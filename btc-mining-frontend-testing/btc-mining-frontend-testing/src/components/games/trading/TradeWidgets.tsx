@@ -234,6 +234,7 @@ export function TradeHistoryRow({
   earnedAt: number;
   won: boolean;
   claimed?: boolean;
+  /** Play Points a won trade pays. */
   reward: number;
   onClaim: () => void;
 }) {
@@ -266,7 +267,7 @@ export function TradeHistoryRow({
         {won ? (
           claimed ? (
             <>
-              <Text style={styles.hWin}>+{reward} GH/s</Text>
+              <Text style={styles.hWin}>+{reward} pts</Text>
               <Text style={styles.hClaimed}>CLAIMED</Text>
             </>
           ) : (

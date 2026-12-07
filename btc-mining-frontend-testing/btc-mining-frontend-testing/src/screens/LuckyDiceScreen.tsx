@@ -6,8 +6,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 /** Beat this to win. 2d6 > 7 is a ~41.7% win rate, in line with the other games. */
@@ -81,7 +82,7 @@ export default function LuckyDiceScreen() {
       if (total > TARGET) {
         const gh = ghForTotal(total);
         setWonGh(gh);
-        reward.setPendingWin(gh);
+        reward.setPendingWin(toPoints(gh));
         setPhase('win');
       } else {
         setPhase('lose');
@@ -138,8 +139,8 @@ export default function LuckyDiceScreen() {
 
           {phase === 'win' && (
             <WinPanel
-              title={`Rolled ${total} — +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`Rolled ${total} — +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -159,7 +160,7 @@ export default function LuckyDiceScreen() {
             />
           )}
 
-          <Text style={s.footer}>Higher totals pay more · 12 pays the full 5 GH/s</Text>
+          <Text style={s.footer}>Higher totals pay more · 12 pays the full 50 pts</Text>
         </>
       )}
     </GameScreenWrapper>

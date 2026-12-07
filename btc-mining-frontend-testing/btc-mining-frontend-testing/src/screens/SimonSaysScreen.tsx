@@ -4,8 +4,9 @@ import { useNavigation } from '@react-navigation/native';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const PADS = [
@@ -97,7 +98,7 @@ export default function SimonSaysScreen() {
       clearTimers();
       const gh = GH_BY_LEVEL[MAX_LEVEL - 1];
       setWonGh(gh);
-      reward.setPendingWin(gh);
+      reward.setPendingWin(toPoints(gh));
       setPhase('win');
       return;
     }
@@ -109,7 +110,7 @@ export default function SimonSaysScreen() {
     clearTimers();
     const gh = GH_BY_LEVEL[level - 1];
     setWonGh(gh);
-    reward.setPendingWin(gh);
+    reward.setPendingWin(toPoints(gh));
     setPhase('win');
   };
 
@@ -146,7 +147,7 @@ export default function SimonSaysScreen() {
             </View>
             <View style={s.hudChip}>
               <Text style={s.hudLabel}>WORTH</Text>
-              <Text style={s.hudVal}>{level === 0 ? '—' : `${GH_BY_LEVEL[level - 1]} GH`}</Text>
+              <Text style={s.hudVal}>{level === 0 ? '—' : `${toPoints(GH_BY_LEVEL[level - 1])} pts`}</Text>
             </View>
           </View>
 
@@ -178,7 +179,7 @@ export default function SimonSaysScreen() {
 
               {phase === 'input' && level > 0 && (
                 <TouchableOpacity style={s.cashBtn} onPress={cashOut}>
-                  <Text style={s.cashTxt}>Bank {GH_BY_LEVEL[level - 1]} GH/s</Text>
+                  <Text style={s.cashTxt}>Bank {toPoints(GH_BY_LEVEL[level - 1])} pts</Text>
                 </TouchableOpacity>
               )}
             </>
@@ -186,8 +187,8 @@ export default function SimonSaysScreen() {
 
           {phase === 'win' && (
             <WinPanel
-              title={`Banked +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`Banked +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
@@ -206,7 +207,7 @@ export default function SimonSaysScreen() {
             />
           )}
 
-          <Text style={s.footer}>Bank any time · clear all {MAX_LEVEL} levels for 5 GH/s</Text>
+          <Text style={s.footer}>Bank any time · clear all {MAX_LEVEL} levels for 50 pts</Text>
         </>
       )}
     </GameScreenWrapper>

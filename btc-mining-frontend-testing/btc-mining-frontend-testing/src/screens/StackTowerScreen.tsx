@@ -5,8 +5,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import GameScreenWrapper from '../components/GameScreenWrapper';
 import { useGameReward } from '../hooks/useGameReward';
 import { ClaimedBanner, LosePanel, MiningLockCard, WinPanel } from '../components/games/GameOutcome';
+import { toPoints } from '../config/playPoints';
 
-/** Max payout -- consumed by GameZoneScreen's "Up to X GH/s" label. */
+/** Max payout -- consumed by GameZoneScreen's "Up to X pts" label (converted with toPoints). */
 export const WIN_REWARD_GH = 5;
 
 const BOARD_W = Math.min(Dimensions.get('window').width - 24, 320);
@@ -98,7 +99,7 @@ export default function StackTowerScreen() {
     if (nextLevel >= MAX_LEVEL) {
       const gh = GH_BY_LEVEL[MAX_LEVEL - 1];
       setWonGh(gh);
-      reward.setPendingWin(gh);
+      reward.setPendingWin(toPoints(gh));
       setPhase('win');
       return;
     }
@@ -110,7 +111,7 @@ export default function StackTowerScreen() {
     stopLoop();
     const gh = GH_BY_LEVEL[level - 1];
     setWonGh(gh);
-    reward.setPendingWin(gh);
+    reward.setPendingWin(toPoints(gh));
     setPhase('win');
   };
 
@@ -144,7 +145,7 @@ export default function StackTowerScreen() {
             </View>
             <View style={s.hudChip}>
               <Text style={s.hudLabel}>WORTH</Text>
-              <Text style={s.hudVal}>{level === 0 ? '—' : `${GH_BY_LEVEL[level - 1]} GH`}</Text>
+              <Text style={s.hudVal}>{level === 0 ? '—' : `${toPoints(GH_BY_LEVEL[level - 1])} pts`}</Text>
             </View>
           </View>
 
@@ -178,7 +179,7 @@ export default function StackTowerScreen() {
 
               {phase === 'sliding' && level > 0 && (
                 <TouchableOpacity style={s.bankBtn} onPress={bank}>
-                  <Text style={s.bankTxt}>Bank {GH_BY_LEVEL[level - 1]} GH/s</Text>
+                  <Text style={s.bankTxt}>Bank {toPoints(GH_BY_LEVEL[level - 1])} pts</Text>
                 </TouchableOpacity>
               )}
             </>
@@ -186,8 +187,8 @@ export default function StackTowerScreen() {
 
           {phase === 'win' && (
             <WinPanel
-              title={`Banked +${wonGh} GH/s!`}
-              gh={wonGh}
+              title={`Banked +${toPoints(wonGh)} Play Points!`}
+              points={toPoints(wonGh)}
               crediting={reward.crediting}
               adLoading={reward.claimAdLoading}
               adLoaded={reward.claimAdLoaded}
