@@ -143,8 +143,8 @@ export default function BitSnakeScreen() {
   // Menu preview: the board for the selected mode with the equipped look.
   useEffect(() => {
     if (phase !== 'menu') return;
-    canvas.current?.prepare({ mode: modeNum(mode), maze, seed: 1, best: modeBest });
-  }, [phase, mode, maze, modeBest, layout]);
+    canvas.current?.prepare({ mode: modeNum(mode), maze, seed: 1, best: modeBest, stagePts: config.stageBonus });
+  }, [phase, mode, maze, modeBest, layout, config.stageBonus]);
 
   // ------------------------------------------------------------ finishing
   const sendEnd = useCallback((s: RoundSummary) => {
@@ -165,7 +165,7 @@ export default function BitSnakeScreen() {
     setEndState({ kind: 'pending' });
     queue.current(() => snakeApi.end(userId, sid, {
       score: s.score, food: s.food, bonus: s.bonus, length: s.length,
-      durationMs: s.durationMs, speedLevel: s.speedLevel, continued: s.continued,
+      durationMs: s.durationMs, speedLevel: s.speedLevel, stages: s.stages, continued: s.continued,
     }))
       .then(r => {
         if (!mounted.current) return;
@@ -200,6 +200,7 @@ export default function BitSnakeScreen() {
 
   // ------------------------------------------------------------ canvas events
   const onEat = useCallback((bonus: boolean) => buzz(bonus ? 'bonus' : 'eat', vibrationRef.current), []);
+  const onStage = useCallback(() => buzz('bonus', vibrationRef.current), []);
 
   const online = () => !!session.current && !offline.current && !!userId;
   const canFree = () => profile.freeContinue && !freeUsed.current;
@@ -344,10 +345,10 @@ export default function BitSnakeScreen() {
       offline.current = true; // still playable; points just are not saved
     }
     if (!mounted.current) return;
-    canvas.current?.prepare({ mode: modeNum(mode), maze, seed, best: bestFor(profile, mode, maze) });
+    canvas.current?.prepare({ mode: modeNum(mode), maze, seed, best: bestFor(profile, mode, maze), stagePts: config.stageBonus });
     setP('playing');
     canvas.current?.start();
-  }, [config.enabled, mazeOpen, mode, maze, profile, setP, userId]);
+  }, [config.enabled, config.stageBonus, mazeOpen, mode, maze, profile, setP, userId]);
 
   /** Interstitial at most once every N finished games, only on the player's tap. */
   const afterBreak = useCallback((go: () => void) => {
@@ -419,6 +420,7 @@ export default function BitSnakeScreen() {
         theme={profile.equipped.theme}
         touchHeight={touchHeight}
         onEat={onEat}
+        onStage={onStage}
         onDeath={onDeath}
       />
 
@@ -551,7 +553,7 @@ export default function BitSnakeScreen() {
             <Sum label="Bits" value={String(summary.food)} />
             <Sum label="Bugs" value={String(summary.bonus)} />
             <Sum label="Length" value={String(summary.length)} />
-            <Sum label="Speed" value={`${summary.speedLevel}/10`} />
+            <Sum label="Stage" value={String(summary.stages + 1)} />
           </View>
 
           {!ended ? (

@@ -92,6 +92,7 @@ describe('Bit Snake rules: movement and growth', () => {
     const g = fresh();
     place(g, [at(5, 5), at(4, 5), at(3, 5)], RIGHT);
     g.eaten = 5; // the 6th food levels up
+    g.stageFood = 5;
     g.food = at(6, 5);
     const ev = tick(g);
     expect(ev & EV_LEVEL).toBeTruthy();
@@ -322,5 +323,50 @@ describe('Bit Snake rules: timing, countdown, pause, continue', () => {
     expect(g.occ[next]).toBe(0);
     expect(g.len).toBeLessThan(6);
     expect(g.len + g.grow).toBe(6); // lost segments grow back
+  });
+});
+
+describe('Bit Snake rules: stages (6 bits or 90 s)', () => {
+  it('6 bits clear a stage: stage 2, faster, banner time set', () => {
+    const g = fresh();
+    place(g, [at(5, 5), at(4, 5), at(3, 5)], RIGHT);
+    g.stageFood = 5;
+    g.playMs = 30000;
+    g.food = at(6, 5);
+    const ev = tick(g);
+    expect(ev & EV_LEVEL).toBeTruthy();
+    expect(g.stage).toBe(2);
+    expect(g.stageFood).toBe(0);
+    expect(g.stageMs).toBe(0);
+    expect(g.stageAt).toBe(30000);
+    expect(g.tickMs).toBe(tickFor(2));
+  });
+
+  it('90 s of play clear a stage even without bits', () => {
+    const g = fresh();
+    place(g, [at(5, 5), at(4, 5), at(3, 5)], RIGHT);
+    g.stageMs = 90000 - 50;
+    g.waitMs = 1e9; // no ticks, just time
+    const ev = advance(g, 60);
+    expect(ev & EV_LEVEL).toBeTruthy();
+    expect(g.stage).toBe(2);
+    expect(g.level).toBe(2);
+    expect(summarize(g).stages).toBe(1);
+  });
+
+  it('stages go on past 10 but speed stays at level 10', () => {
+    const g = fresh();
+    g.stage = 10; g.level = 10;
+    g.stageMs = 90000; g.waitMs = 1e9;
+    advance(g, 1);
+    expect(g.stage).toBe(11);
+    expect(g.level).toBe(10);
+  });
+
+  it('pauses and countdowns do not count toward the 90 s', () => {
+    const g = fresh();
+    g.state = ST_PAUSE;
+    advance(g, 100);
+    expect(g.stageMs).toBe(0);
   });
 });

@@ -123,6 +123,7 @@ export function normConfig(c: any): SnakeConfig {
     bestBonus: num(c.bestBonus, DEFAULT_CONFIG.bestBonus),
     maxPointsPerGame: num(c.maxPointsPerGame, DEFAULT_CONFIG.maxPointsPerGame),
     continuePrice: Math.max(1, num(c.continuePrice, DEFAULT_CONFIG.continuePrice)),
+    stageBonus: Math.max(0, num(c.stageBonus, DEFAULT_CONFIG.stageBonus)),
     maxBoughtContinues: Math.max(0, num(c.maxBoughtContinues, DEFAULT_CONFIG.maxBoughtContinues)),
     upgrades: Array.isArray(c.upgrades) ? normItems(c.upgrades, []) : DEFAULT_CONFIG.upgrades,
     modes: modes.length ? modes : DEFAULT_CONFIG.modes,
@@ -158,12 +159,12 @@ export const snakeApi = {
     return { sessionId: String(d.session_id), seed: seedFrom(d.seed), startedAt: d.startedAt };
   },
   async end(userId: string, sessionId: string, r: {
-    score: number; food: number; bonus: number; length: number; durationMs: number; speedLevel: number; continued: boolean;
+    score: number; food: number; bonus: number; length: number; durationMs: number; speedLevel: number; stages: number; continued: boolean;
   }): Promise<EndResult> {
     const d: any = await call('POST', '/end', {
       user_id: userId, session_id: sessionId,
       score: r.score, food: r.food, bonus: r.bonus, length: r.length,
-      durationMs: r.durationMs, speedLevel: r.speedLevel, continued: r.continued,
+      durationMs: r.durationMs, speedLevel: r.speedLevel, stages: r.stages, continued: r.continued,
     });
     if (d.balance != null) setPlayPointsBalance(d.balance);
     const unlocked = Array.isArray(d.unlocked) ? d.unlocked.map(String) : typeof d.unlocked === 'string' && d.unlocked ? [d.unlocked] : [];

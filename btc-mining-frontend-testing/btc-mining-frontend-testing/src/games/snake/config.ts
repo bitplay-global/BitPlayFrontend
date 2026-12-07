@@ -27,8 +27,13 @@ export const TICK_START_MS = 280;
 export const TICK_FLOOR_MS = 120;
 /** Interval multiplier per speed level (7% faster each level). */
 export const TICK_FACTOR = 0.93;
+/** A stage ends after FOOD_PER_LEVEL bits or STAGE_MS of play, whichever comes first. */
 export const FOOD_PER_LEVEL = 6;
+export const STAGE_MS = 90_000;
+/** Speed stops rising at this stage (stages themselves go on). */
 export const MAX_LEVEL = 10;
+/** How long the "Stage N" banner stays up. */
+export const STAGE_BANNER_MS = 1800;
 /** A bonus bug appears after every Nth food. */
 export const BONUS_EVERY = 6;
 export const BONUS_MS = 5000;
@@ -58,6 +63,8 @@ export type SnakeConfig = {
   maxPointsPerGame: number;
   /** Play Points for one continue after a crash. */
   continuePrice: number;
+  /** Play Points per stage cleared. */
+  stageBonus: number;
   /** Continues that can be bought per game. */
   maxBoughtContinues: number;
   /** Permanent upgrades (currently the free continue every game). */
@@ -74,6 +81,7 @@ export const DEFAULT_CONFIG: SnakeConfig = {
   bestBonus: 20,
   maxPointsPerGame: 150,
   continuePrice: 100,
+  stageBonus: 5,
   maxBoughtContinues: 2,
   upgrades: [{ id: 'snake_free_continue', name: 'Free continue every game', price: 5000 }],
   modes: ['classic', 'maze', 'wrap'],

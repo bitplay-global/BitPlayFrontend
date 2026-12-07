@@ -3,12 +3,13 @@ import { GestureResponderEvent, Platform, StyleSheet, View } from 'react-native'
 import { Canvas, PaintStyle, Picture, Skia, SkPicture, StrokeCap, TileMode, matchFont } from '@shopify/react-native-skia';
 import { runOnJS, runOnUI, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import {
-  EV_BONUS, EV_DEAD, EV_EAT, Game, ST_DEAD, RoundSummary, DOWN, LEFT, RIGHT, UP,
+  EV_BONUS, EV_DEAD, EV_EAT, EV_LEVEL, Game, ST_DEAD, RoundSummary, DOWN, LEFT, RIGHT, UP,
   advance, enqueue, makeGame, pauseGame, resetGame, resumeGame, reviveGame, startCountdown, summarize,
 } from './rules';
 import { Layout, Look, Res, buildBoard, disposeLook, makeLook, render, setColors } from './render';
 
-export type PrepareOpts = { mode: number; maze: string; seed: number; best: number };
+/** `stagePts`: Play Points per stage cleared, shown in the stage banner. */
+export type PrepareOpts = { mode: number; maze: string; seed: number; best: number; stagePts: number };
 
 export type SnakeHandle = {
   /** Reset the board for a new round (or the menu preview) and paint it. */
@@ -35,6 +36,8 @@ type Props = {
   /** Swipes are read on this area only (the D-pad sits outside it). */
   touchHeight: number;
   onEat: (bonus: boolean) => void;
+  /** A stage was cleared (for a haptic). */
+  onStage?: () => void;
   onDeath: (s: RoundSummary) => void;
 };
 
@@ -64,7 +67,7 @@ function makeRes(): Res {
  * The JS thread only hears about food (haptics) and death.
  */
 const SnakeCanvas = forwardRef<SnakeHandle, Props>(function SnakeCanvas(props, ref) {
-  const { width, height, layout, skin, theme, touchHeight, onEat, onDeath } = props;
+  const { width, height, layout, skin, theme, touchHeight, onEat, onStage, onDeath } = props;
   const res = useMemo(makeRes, []);
   const game = useSharedValue<Game | null>(null);
   const look = useSharedValue<Look | null>(null);
@@ -75,10 +78,11 @@ const SnakeCanvas = forwardRef<SnakeHandle, Props>(function SnakeCanvas(props, r
   }, []);
   const picture = useSharedValue<SkPicture>(empty);
 
-  const cbRef = useRef({ onEat, onDeath });
-  cbRef.current = { onEat, onDeath };
+  const cbRef = useRef({ onEat, onStage, onDeath });
+  cbRef.current = { onEat, onStage, onDeath };
   const emitEat = (bonus: number) => cbRef.current.onEat(bonus === 1);
   const emitDeath = (s: RoundSummary) => cbRef.current.onDeath(s);
+  const emitStage = () => cbRef.current.onStage?.();
 
   // Records one frame; the previous picture is disposed right away so native
   // memory never waits on the UI runtime's garbage collector.
@@ -137,6 +141,7 @@ const SnakeCanvas = forwardRef<SnakeHandle, Props>(function SnakeCanvas(props, r
     const ev = advance(g, dt);
     paint(g, L);
     if ((ev & (EV_EAT | EV_BONUS)) !== 0) runOnJS(emitEat)((ev & EV_BONUS) !== 0 ? 1 : 0);
+    if ((ev & EV_LEVEL) !== 0 && (ev & EV_DEAD) === 0) runOnJS(emitStage)();
     if ((ev & EV_DEAD) !== 0) runOnJS(emitDeath)(summarize(g));
   }, false);
 
@@ -163,6 +168,7 @@ const SnakeCanvas = forwardRef<SnakeHandle, Props>(function SnakeCanvas(props, r
         if (!g) return;
         const mazeChanged = g.mode !== opts.mode || g.maze !== opts.maze;
         resetGame(g, opts.mode, opts.maze, opts.seed);
+        g.stagePts = opts.stagePts;
         if (L) {
           L.best = opts.best;
           if (mazeChanged) buildBoard(L, g, res);
