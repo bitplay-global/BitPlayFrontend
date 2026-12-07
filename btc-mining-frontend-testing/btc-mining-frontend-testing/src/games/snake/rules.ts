@@ -107,6 +107,13 @@ export function levelFor(eaten: number) {
   return l > MAX_LEVEL ? MAX_LEVEL : l;
 }
 
+/** Tick interval for a speed level: -8% per level, never under the floor. */
+export function tickFor(level: number) {
+  'worklet';
+  const ms = Math.round(TICK_START_MS * Math.pow(TICK_FACTOR, level - 1));
+  return ms < TICK_FLOOR_MS ? TICK_FLOOR_MS : ms;
+}
+
 /** Clear the current stage: next stage, a little faster (up to MAX_LEVEL). */
 export function nextStage(g: Game) {
   'worklet';
@@ -120,13 +127,6 @@ export function nextStage(g: Game) {
     g.tickMs = tickFor(lv);
   }
   return EV_LEVEL;
-}
-
-/** Tick interval for a speed level: -8% per level, never under the floor. */
-export function tickFor(level: number) {
-  'worklet';
-  const ms = Math.round(TICK_START_MS * Math.pow(TICK_FACTOR, level - 1));
-  return ms < TICK_FLOOR_MS ? TICK_FLOOR_MS : ms;
 }
 
 function rnd(g: Game) {
