@@ -15,7 +15,7 @@
  * Nothing here allocates per tick or per frame.
  */
 import {
-  BONUS_EVERY, BONUS_MS, BONUS_VALUE, COLS, COUNTDOWN_MS, FOOD_PER_LEVEL, GRACE_MAX_MS, INPUT_QUEUE,
+  BONUS_EVERY, BONUS_MS, BONUS_VALUE, COLS, COUNTDOWN_MS, FOOD_PER_LEVEL, GRACE_MAX_MS, INPUT_QUEUE, STAGE_MS,
   MAX_LEVEL, MAZE_LAYOUTS, MAZE_STARTS, MODE_MAZE, MODE_WRAP, OPEN_START, ROWS, START_LENGTH,
   TICK_FACTOR, TICK_FLOOR_MS, TICK_START_MS,
 } from './config';
@@ -63,6 +63,10 @@ export type Game = {
   food: number;
   bonus: number; bonusMs: number;
   eaten: number; bonusEaten: number; score: number; level: number; tickMs: number;
+  /** Current stage (1-based), bits and play time inside it, playMs when it began. */
+  stage: number; stageFood: number; stageMs: number; stageAt: number;
+  /** Play Points per stage cleared (shown in the banner only; the server pays). */
+  stagePts: number;
   /** ms accumulated toward the next tick, and the length of that wait. */
   acc: number; waitMs: number;
   /** 1 while holding a wall-grace tick. */
@@ -101,6 +105,21 @@ export function levelFor(eaten: number) {
   'worklet';
   const l = 1 + Math.floor(eaten / FOOD_PER_LEVEL);
   return l > MAX_LEVEL ? MAX_LEVEL : l;
+}
+
+/** Clear the current stage: next stage, a little faster (up to MAX_LEVEL). */
+export function nextStage(g: Game) {
+  'worklet';
+  g.stage += 1;
+  g.stageFood = 0;
+  g.stageMs = 0;
+  g.stageAt = g.playMs;
+  const lv = g.stage > MAX_LEVEL ? MAX_LEVEL : g.stage;
+  if (lv !== g.level) {
+    g.level = lv;
+    g.tickMs = tickFor(lv);
+  }
+  return EV_LEVEL;
 }
 
 /** Tick interval for a speed level: -8% per level, never under the floor. */
@@ -217,6 +236,7 @@ export function makeGame(): Game {
     dir: RIGHT, q: [0, 0], qn: 0, grow: 0,
     food: -1, bonus: -1, bonusMs: 0,
     eaten: 0, bonusEaten: 0, score: 0, level: 1, tickMs: TICK_START_MS,
+    stage: 1, stageFood: 0, stageMs: 0, stageAt: 0, stagePts: 0,
     acc: 0, waitMs: TICK_START_MS, grace: 0,
     seed: 1, state: ST_READY,
     countMs: 0, playMs: 0, deadMs: 0, t: 0,
@@ -255,6 +275,10 @@ export function resetGame(g: Game, mode: number, maze: string, seed: number) {
   g.bonusEaten = 0;
   g.score = 0;
   g.level = 1;
+  g.stage = 1;
+  g.stageFood = 0;
+  g.stageMs = 0;
+  g.stageAt = 0;
   g.tickMs = tickFor(1);
   g.acc = 0;
   g.waitMs = g.tickMs;
@@ -344,12 +368,8 @@ export function tick(g: Game) {
     g.grow += 1;
     g.food = -1;
     ev |= EV_EAT;
-    const lv = levelFor(g.eaten);
-    if (lv !== g.level) {
-      g.level = lv;
-      g.tickMs = tickFor(lv);
-      ev |= EV_LEVEL;
-    }
+    g.stageFood += 1;
+    if (g.stageFood >= FOOD_PER_LEVEL) ev |= nextStage(g);
     g.food = randomFreeCell(g);
     if (g.eaten % BONUS_EVERY === 0) {
       g.bonus = -1;
@@ -426,6 +446,8 @@ export function advance(g: Game, dtMs: number) {
   if (g.state !== ST_PLAY) return 0;
   let ev = 0;
   g.playMs += dt;
+  g.stageMs += dt;
+  if (g.stageMs >= STAGE_MS) ev |= nextStage(g);
   if (g.bonus >= 0) {
     g.bonusMs -= dt;
     if (g.bonusMs <= 0) {
@@ -525,6 +547,8 @@ export function reviveGame(g: Game) {
 /** Round summary for the server and the game-over sheet. */
 export type RoundSummary = {
   score: number; food: number; bonus: number; length: number; speedLevel: number;
+  /** Stages cleared. */
+  stages: number;
   durationMs: number; continued: boolean; won: boolean;
 };
 
@@ -536,6 +560,7 @@ export function summarize(g: Game): RoundSummary {
     bonus: g.bonusEaten,
     length: g.len,
     speedLevel: g.level,
+    stages: g.stage - 1,
     durationMs: Math.round(g.playMs),
     continued: g.continued === 1,
     won: g.won === 1,

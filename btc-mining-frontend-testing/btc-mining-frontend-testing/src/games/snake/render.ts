@@ -12,7 +12,7 @@
  * walls) is recorded once into its own picture and replayed every frame.
  */
 import { ClipOp, Skia, SkCanvas, SkFont, SkPaint, SkPath, SkPicture, SkShader } from '@shopify/react-native-skia';
-import { BONUS_MS, COUNTDOWN_MS, RAINBOW, SKINS, THEMES, DEFAULT_SKIN, DEFAULT_THEME } from './config';
+import { BONUS_MS, COUNTDOWN_MS, STAGE_BANNER_MS, RAINBOW, SKINS, THEMES, DEFAULT_SKIN, DEFAULT_THEME } from './config';
 import { Game, ST_COUNT, ST_DEAD, ST_PLAY, ST_READY, dxOf, dyOf, headCell, segAt } from './rules';
 
 export type Res = {
@@ -506,7 +506,7 @@ function drawHud(L: Look, g: Game, c: SkCanvas, res: Res) {
   const x0 = 16;
   hudCell(L, c, res, x0, 'SCORE', String(g.score));
   hudCell(L, c, res, x0 + step, 'LENGTH', String(g.len));
-  hudCell(L, c, res, x0 + step * 2, 'SPEED', g.level + '/10');
+  hudCell(L, c, res, x0 + step * 2, 'STAGE', String(g.stage));
   const best = g.score > L.best ? g.score : L.best;
   hudCell(L, c, res, x0 + step * 3, 'BEST', String(best));
 }
@@ -538,6 +538,20 @@ function drawOverlay(L: Look, g: Game, c: SkCanvas, res: Res) {
     const a = 1 - g.playMs / 450;
     col(f, P.white, a);
     textCentered(c, 'GO!', mx, my + 20, f, res.fontL);
+  } else if (g.state === ST_PLAY && g.stage > 1 && g.playMs - g.stageAt < STAGE_BANNER_MS) {
+    // "Stage N" banner: pops in, holds, fades over the last third.
+    const t = (g.playMs - g.stageAt) / STAGE_BANNER_MS;
+    const a = t < 0.66 ? 1 : (1 - t) / 0.34;
+    const sc = t < 0.12 ? 0.7 + (t / 0.12) * 0.3 : 1;
+    c.save();
+    c.translate(mx, my);
+    c.scale(sc, sc);
+    col(f, P.white, a);
+    textCentered(c, 'STAGE ' + g.stage, 0, 10, f, res.fontL);
+    col(f, P.hud, a * 0.9);
+    const sub = g.stagePts > 0 ? 'Faster!  +' + g.stagePts + ' points' : 'Faster!';
+    textCentered(c, sub, 0, 40, f, res.fontM);
+    c.restore();
   }
 }
 
